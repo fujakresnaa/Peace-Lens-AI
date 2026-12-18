@@ -135,9 +135,45 @@ jobs:
       - name: Trigger Dokploy Redeploy Webhook
         env:
           DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK_URL }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TARGET_SHA: ${{ github.sha }}
+          REPO_NAME: ${{ github.repository }}
         run: |
           if [ -z "${DOKPLOY_WEBHOOK_URL:-}" ]; then
             echo "DOKPLOY_DEPLOY_WEBHOOK_URL belum diset; lewati pemicu webhook otomatis."
             exit 0
           fi
-          curl --fail-with-body --silent --show-error -X POST "$DOKPLOY_WEBHOOK_URL"
+
+          # Dokploy /api/deploy/compose/<token> memeriksa branch ref pada payload GitHub push
+          branch_name="${REF_NAME:-main}"
+          if [ "${REF_TYPE:-branch}" != "branch" ]; then
+            branch_name="${DEFAULT_BRANCH:-main}"
+          fi
+          export BRANCH_NAME="$branch_name"
+
+          payload=$(node -e 'process.stdout.write(JSON.stringify({
+            ref: "refs/heads/" + (process.env.BRANCH_NAME || "main"),
+            after: process.env.TARGET_SHA || "",
+            repository: { full_name: process.env.REPO_NAME || "" },
+            head_commit: {
+              id: process.env.TARGET_SHA || "",
+              message: "Release image pushed from GitHub Actions"
+            }
+          }))')
+
+          status=$(curl --silent --show-error -o /tmp/dokploy-webhook.out -w "%{http_code}" \
+            -X POST "$DOKPLOY_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: push" \
+            -d "$payload")
+
+          echo "Dokploy webhook HTTP status: $status"
+          cat /tmp/dokploy-webhook.out || true
+          echo ""
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "Gagal memicu deploy Dokploy (status HTTP $status)." >&2
+            exit 1
+          fi

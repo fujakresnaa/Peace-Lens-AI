@@ -78,12 +78,15 @@ Dokploy (docker-compose.prod.yml)
 
 ## 3. Menghubungkan Auto-Deploy Webhook (GitHub → Dokploy)
 
-Agar setiap push ke `main` otomatis me-redeploy Dokploy setelah image baru selesai masuk Git Registry:
+Agar setiap push ke `main` otomatis me-redeploy Dokploy **setelah** image baru selesai masuk Git Registry:
 
-1. Di Dokploy service Compose → tab **Settings / Deployments**, salin **Webhook URL** (atau API Deploy URL) dan pastikan opsi *Auto Deploy* default Dokploy **dimatikan** jika hanya ingin deploy dipicu *setelah* image baru selesai dibangun oleh GitHub Actions (mencegah race condition deploy sebelum image baru selesai push).
+1. Di Dokploy service Compose → tab **Deployments / General**:
+   - Pastikan toggle **Auto Deploy** dalam keadaan **ON** (karena endpoint `/api/deploy/compose/<token>` hanya menerima pemicu saat Auto Deploy aktif).
+   - Salin **Webhook URL** (`/api/deploy/compose/<token>`).
+   - **Penting:** jangan memasang webhook Dokploy langsung di **GitHub Repo → Settings → Webhooks**, dan pilih **Source: Git (Custom/HTTPS URL)** apabila tidak ingin GitHub App Dokploy memicu deploy ganda sebelum build image GHCR di GitHub Actions selesai.
 2. Di GitHub repository → **Settings → Secrets and variables → Actions → New repository secret**:
    - Name: `DOKPLOY_DEPLOY_WEBHOOK_URL`
-   - Value: tempel Webhook URL dari Dokploy.
+   - Value: tempel Webhook URL dari Dokploy *(jangan pernah menuliskan URL webhook rahasia ini langsung di berkas workflow repo)*.
 
 *(Jika Anda menjalankan CI untuk arsitektur ARM64 VPS seperti Oracle Ampere/Hetzner CAX, tambahkan Repository Variable `DOCKER_PLATFORMS=linux/arm64` atau `linux/amd64,linux/arm64`.)*
 
