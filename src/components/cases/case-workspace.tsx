@@ -46,6 +46,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 import { cn, formatInteger, formatWibDate } from "@/lib/utils";
 
 export type CaseWorkflowStep = "analisis" | "draf" | "cek" | "tinjauan";
@@ -2748,20 +2749,26 @@ export function CaseWorkspace({
                 </div>
 
                 <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
-                  <select
-                    aria-label={t.workspace.tabReview.assigneeLabel}
+                  <SelectBox
+                    ariaLabel={t.workspace.tabReview.assigneeLabel}
                     value={assigneeSelection}
-                    onChange={(e) => setAssigneeSelection(e.target.value)}
                     disabled={busyAction !== null}
-                    className="ui-select min-w-0 flex-1 sm:min-w-[240px] lg:flex-none"
-                  >
-                    <option value="">{t.workspace.tabReview.assigneePlaceholder}</option>
-                    {(data.assignableReviewers ?? []).map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} · {t.roles[u.role]}
-                      </option>
-                    ))}
-                  </select>
+                    searchable="auto"
+                    searchThreshold={5}
+                    onChange={setAssigneeSelection}
+                    className="min-w-0 flex-1 sm:min-w-[240px] lg:flex-none"
+                    options={[
+                      {
+                        value: "",
+                        label: t.workspace.tabReview.assigneePlaceholder,
+                      },
+                      ...(data.assignableReviewers ?? []).map((u) => ({
+                        value: u.id,
+                        label: `${u.name} · ${t.roles[u.role]}`,
+                        keywords: u.role,
+                      })),
+                    ]}
+                  />
                   <Button
                     size="sm"
                     variant="secondary"
@@ -3230,22 +3237,20 @@ export function CaseWorkspace({
               >
                 {t.workspace.analysisModal.riskLevel}
               </label>
-              <select
+              <SelectBox
                 id="corr-risk"
                 value={riskLevel}
-                onChange={(e) =>
+                onChange={(val) =>
                   setRiskLevel(
-                    e.target.value as "rendah" | "sedang" | "tinggi" | "ekstrem",
+                    val as "rendah" | "sedang" | "tinggi" | "ekstrem",
                   )
                 }
-                className="ui-select"
-              >
-                {riskOptions.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                options={riskOptions.map((opt) => ({
+                  value: opt.code,
+                  label: opt.label,
+                  description: opt.criteria || undefined,
+                }))}
+              />
             </div>
           </div>
 
@@ -3332,22 +3337,18 @@ export function CaseWorkspace({
               >
                 {t.workspace.analysisModal.responseRec}
               </label>
-              <select
+              <SelectBox
                 id="corr-respond"
                 value={shouldRespond}
-                onChange={(e) =>
-                  setShouldRespond(
-                    e.target.value as "perlu" | "pantau" | "abaikan",
-                  )
+                onChange={(val) =>
+                  setShouldRespond(val as "perlu" | "pantau" | "abaikan")
                 }
-                className="ui-select"
-              >
-                {respondOptions.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                options={respondOptions.map((opt) => ({
+                  value: opt.code,
+                  label: opt.label,
+                  description: opt.criteria || undefined,
+                }))}
+              />
               {(() => {
                 const selectedOpt = respondOptions.find(
                   (o) => o.code === shouldRespond,
@@ -3515,12 +3516,12 @@ export function CaseWorkspace({
               >
                 {t.workspace.draftGenModal.platformLabel}
               </label>
-              <select
+              <SelectBox
                 id="draft-platform"
                 value={platform}
-                onChange={(e) =>
+                onChange={(val) =>
                   setPlatformInput(
-                    e.target.value as
+                    val as
                       | "instagram"
                       | "tiktok"
                       | "facebook"
@@ -3528,14 +3529,14 @@ export function CaseWorkspace({
                       | "whatsapp",
                   )
                 }
-                className="ui-select"
-              >
-                <option value="instagram">{t.platforms.instagram}</option>
-                <option value="tiktok">{t.platforms.tiktok}</option>
-                <option value="facebook">{t.platforms.facebook}</option>
-                <option value="x">{t.platforms.x}</option>
-                <option value="whatsapp">{t.platforms.whatsapp}</option>
-              </select>
+                options={[
+                  { value: "instagram", label: t.platforms.instagram },
+                  { value: "tiktok", label: t.platforms.tiktok },
+                  { value: "facebook", label: t.platforms.facebook },
+                  { value: "x", label: t.platforms.x },
+                  { value: "whatsapp", label: t.platforms.whatsapp },
+                ]}
+              />
             </div>
             <div className="space-y-1.5">
               <label
@@ -3544,25 +3545,28 @@ export function CaseWorkspace({
               >
                 {t.workspace.draftGenModal.formatLabel}
               </label>
-              <select
+              <SelectBox
                 id="draft-format"
                 value={format}
-                onChange={(e) =>
+                onChange={(val) =>
                   setFormatInput(
-                    e.target.value as
+                    val as
                       | "caption"
                       | "carousel"
                       | "short_video_script"
                       | "comment_reply",
                   )
                 }
-                className="ui-select"
-              >
-                <option value="caption">{t.formats.caption}</option>
-                <option value="carousel">{t.formats.carousel}</option>
-                <option value="short_video_script">{t.formats.short_video_script}</option>
-                <option value="comment_reply">{t.formats.comment_reply}</option>
-              </select>
+                options={[
+                  { value: "caption", label: t.formats.caption },
+                  { value: "carousel", label: t.formats.carousel },
+                  {
+                    value: "short_video_script",
+                    label: t.formats.short_video_script,
+                  },
+                  { value: "comment_reply", label: t.formats.comment_reply },
+                ]}
+              />
             </div>
           </div>
 
@@ -3683,18 +3687,17 @@ export function CaseWorkspace({
               >
                 {t.workspace.tabDraft.compareSelectLabel}
               </label>
-              <select
+              <SelectBox
                 id="compare-select"
                 value={compareVersionId}
-                onChange={(e) => setCompareVersionId(e.target.value)}
-                className="ui-select max-w-md"
-              >
-                {data.draftVersions.map((ver) => (
-                  <option key={ver.id} value={ver.id}>
-                    v{ver.versionNumber} · {ver.optionLabel}
-                  </option>
-                ))}
-              </select>
+                searchable="auto"
+                onChange={setCompareVersionId}
+                className="max-w-md"
+                options={data.draftVersions.map((ver) => ({
+                  value: ver.id,
+                  label: `v${ver.versionNumber} · ${ver.optionLabel}`,
+                }))}
+              />
             </div>
             {(() => {
               const compared = data.draftVersions.find(
@@ -3850,13 +3853,12 @@ export function CaseWorkspace({
               >
                 {t.workspace.tabReview.pubPlatformLabel}
               </label>
-              <select
+              <SelectBox
                 id="pub-platform"
-                autoFocus
                 value={pubPlatform}
-                onChange={(e) =>
+                onChange={(val) =>
                   setPubPlatform(
-                    e.target.value as
+                    val as
                       | "instagram"
                       | "tiktok"
                       | "facebook"
@@ -3864,14 +3866,14 @@ export function CaseWorkspace({
                       | "whatsapp",
                   )
                 }
-                className="ui-select"
-              >
-                <option value="instagram">{t.platforms.instagram}</option>
-                <option value="tiktok">{t.platforms.tiktok}</option>
-                <option value="facebook">{t.platforms.facebook}</option>
-                <option value="x">{t.platforms.x}</option>
-                <option value="whatsapp">{t.platforms.whatsapp}</option>
-              </select>
+                options={[
+                  { value: "instagram", label: t.platforms.instagram },
+                  { value: "tiktok", label: t.platforms.tiktok },
+                  { value: "facebook", label: t.platforms.facebook },
+                  { value: "x", label: t.platforms.x },
+                  { value: "whatsapp", label: t.platforms.whatsapp },
+                ]}
+              />
             </div>
             <div className="space-y-1.5">
               <label

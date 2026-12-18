@@ -86,5 +86,11 @@ Panduan ringkas ini ditujukan untuk tim media, relawan, dan narasumber/koordinat
 
 ---
 
-## 5. Saat Terjadi Gangguan Kuota AI (`429`)
+## 5. Profil Akun (`/profil`) & Kelola Pengguna (`/admin/pengguna`)
+- **Semua pengguna (`Admin`, `Editor`, `Reviewer`):** Buka **Profil Saya** (`/profil`) dari sidebar atau dengan mengeklik kartu nama akun di pojok kiri bawah untuk memperbarui nama lengkap, email masuk, serta mengganti kata sandi akun Anda.
+- **Khusus Admin Bersinergi (`/admin/pengguna`):** Membuat akun baru untuk staf 5 LSM, mencari/memfilter pengguna berdasarkan LSM, peran, atau status aktif, serta mengedit profil, peran, organisasi, status aktif, maupun mengatur ulang kata sandi pengguna lain.
+
+---
+
+## 6. Saat Terjadi Gangguan Kuota AI (`429`)
 Jika penyedia AI sedang penuh, aplikasi akan memunculkan pesan ramah tanpa menghapus teks atau revisi yang sudah Anda ketik. Tunggu 15–30 detik lalu tekan tombol proses lagi, atau hubungi Admin Bersinergi untuk menukar urutan model cadangan.

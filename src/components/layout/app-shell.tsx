@@ -14,6 +14,7 @@ import {
   PanelLeftOpen,
   PenTool,
   Scale,
+  User,
   Users,
   X,
 } from "lucide-react";
@@ -89,6 +90,7 @@ export function AppShell({
       { match: (p) => p === "/pustaka", label: t.nav.pustaka },
       { match: (p) => p === "/gaya", label: t.nav.styleGuide },
       { match: (p) => p === "/mel", label: t.nav.mel },
+      { match: (p) => p === "/profil", label: t.nav.profile },
       { match: (p) => p === "/admin/pengguna", label: t.nav.adminUsers },
       { match: (p) => p === "/admin/model", label: t.nav.adminModels },
     ];
@@ -98,6 +100,7 @@ export function AppShell({
     { href: "/pustaka", label: t.nav.pustaka, icon: BookOpen },
     { href: "/gaya", label: t.nav.styleGuide, icon: PenTool },
     { href: "/mel", label: t.nav.mel, icon: BarChart3 },
+    { href: "/profil", label: t.nav.profile, icon: User },
   ];
 
   const adminNav =
@@ -362,26 +365,27 @@ export function AppShell({
         >
           {sidebarCollapsed ? (
             <>
-              <div
-                tabIndex={0}
+              <Link
+                href="/profil"
                 onMouseEnter={(e) =>
                   showRailTooltip(
-                    `${user.name} · ${user.organizationName}`,
+                    `${t.nav.profile} · ${user.name}`,
                     e.currentTarget,
                   )
                 }
                 onMouseLeave={() => setRailTooltip(null)}
                 onFocus={(e) =>
                   showRailTooltip(
-                    `${user.name} · ${user.organizationName}`,
+                    `${t.nav.profile} · ${user.name}`,
                     e.currentTarget,
                   )
                 }
                 onBlur={() => setRailTooltip(null)}
-                className="flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-page)] font-mono-ui text-xs font-medium text-[var(--text-primary)]"
+                aria-label={`${t.nav.profile} — ${user.name}`}
+                className="flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-page)] font-mono-ui text-xs font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
               >
                 {userInitials}
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -401,7 +405,11 @@ export function AppShell({
             </>
           ) : (
             <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-page)] px-2.5 py-2">
-              <div className="flex min-w-0 items-center gap-2.5">
+              <Link
+                href="/profil"
+                title={t.nav.profile}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[7px] hover:opacity-85"
+              >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-card)] font-mono-ui text-xs font-medium text-[var(--text-primary)]">
                   {userInitials}
                 </span>
@@ -413,7 +421,7 @@ export function AppShell({
                     {roleLabel} · {user.organizationName}
                   </p>
                 </div>
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -606,7 +614,11 @@ export function AppShell({
 
             <div className="shrink-0 border-t border-[var(--border-hairline)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-page)] px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <Link
+                  href="/profil"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5"
+                >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-[var(--border-hairline)] bg-[var(--bg-card)] font-mono-ui text-xs font-medium text-[var(--text-primary)]">
                     {userInitials}
                   </span>
@@ -618,7 +630,7 @@ export function AppShell({
                       {roleLabel} · {user.organizationName}
                     </p>
                   </div>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}

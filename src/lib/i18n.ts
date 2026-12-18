@@ -89,6 +89,7 @@ export interface UiDictionary {
     pustaka: string;
     styleGuide: string;
     mel: string;
+    profile: string;
     adminUsers: string;
     adminModels: string;
     mainMenu: string;
@@ -618,6 +619,16 @@ export interface UiDictionary {
     deactivateBtn: string;
     modalTitle: string;
     modalDesc: string;
+    editBtn: string;
+    editModalTitle: string;
+    editModalDesc: string;
+    optionalPasswordLabel: string;
+    optionalPasswordHint: string;
+    saveChangesBtn: string;
+    searchPlaceholder: string;
+    allOrgs: string;
+    allRoles: string;
+    allStatuses: string;
     nameLabel: string;
     emailLabel: string;
     passwordLabel: string;
@@ -752,6 +763,7 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
       pustaka: "Pustaka Konteks",
       styleGuide: "Standar & Aturan AI",
       mel: "Dasbor MEL",
+      profile: "Profil Saya",
       adminUsers: "Kelola Pengguna",
       adminModels: "Admin Model",
       mainMenu: "Alur Kerja Utama",
@@ -1429,6 +1441,16 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
       deactivateBtn: "Nonaktifkan",
       modalTitle: "Buat akun pengguna LSM baru",
       modalDesc: "Pilih organisasi yang tepat agar isolasi Row Level Security (RLS) memisahkan data antar-LSM secara ketat.",
+      editBtn: "Ubah",
+      editModalTitle: "Ubah akun & peran pengguna",
+      editModalDesc: "Perbarui nama, email masuk, lembaga LSM, peran akses, status aktif, atau atur ulang kata sandi pengguna ini.",
+      optionalPasswordLabel: "Kata sandi baru (opsional)",
+      optionalPasswordHint: "Kosongkan jika tidak ingin mengubah kata sandi pengguna saat ini (minimal 8 karakter bila diisi).",
+      saveChangesBtn: "Simpan perubahan",
+      searchPlaceholder: "Cari nama atau email...",
+      allOrgs: "Semua LSM",
+      allRoles: "Semua peran",
+      allStatuses: "Semua status",
       nameLabel: "Nama lengkap",
       emailLabel: "Email akun",
       passwordLabel: "Kata sandi sementara",
@@ -1561,6 +1583,7 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
       pustaka: "Context Library",
       styleGuide: "AI Standards & Rules",
       mel: "MEL Dashboard",
+      profile: "My Profile",
       adminUsers: "Manage Users",
       adminModels: "Model Admin",
       mainMenu: "Main Workflow",
@@ -2238,6 +2261,16 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
       deactivateBtn: "Disable",
       modalTitle: "Provision new NGO user",
       modalDesc: "Select the matching NGO so PostgreSQL Row Level Security (RLS) isolates workspace data cleanly.",
+      editBtn: "Edit",
+      editModalTitle: "Edit user account & role",
+      editModalDesc: "Update name, sign-in email, NGO assignment, access role, active status, or reset password for this user.",
+      optionalPasswordLabel: "New password (optional)",
+      optionalPasswordHint: "Leave blank to keep the user's current password unchanged (at least 8 characters if set).",
+      saveChangesBtn: "Save changes",
+      searchPlaceholder: "Search name or email...",
+      allOrgs: "All NGOs",
+      allRoles: "All roles",
+      allStatuses: "All statuses",
       nameLabel: "Full name",
       emailLabel: "Account email",
       passwordLabel: "Temporary password",

@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 
 interface AnalysisParametersTabProps {
   parameters: AnalysisParameterItem[];
@@ -693,24 +694,19 @@ export function AnalysisParametersTab({
               >
                 {locale === "en" ? "Parameter group" : "Kelompok parameter"}
               </label>
-              <select
+              <SelectBox
                 id="ap-group"
                 value={formGroup}
                 disabled={Boolean(editingItem)}
-                onChange={(e) =>
-                  setFormGroup(e.target.value as AnalysisParameterGroup)
-                }
-                className="ui-select disabled:opacity-65"
-              >
-                {(editingItem
+                onChange={(val) => setFormGroup(val as AnalysisParameterGroup)}
+                options={(editingItem
                   ? ANALYSIS_PARAMETER_GROUPS
                   : CUSTOM_ADD_GROUPS
-                ).map((grp) => (
-                  <option key={grp} value={grp}>
-                    {getGroupLabel(grp, locale)}
-                  </option>
-                ))}
-              </select>
+                ).map((grp) => ({
+                  value: grp,
+                  label: getGroupLabel(grp, locale),
+                }))}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -851,20 +847,16 @@ export function AnalysisParametersTab({
                 {locale === "en" ? "Badge color" : "Warna lencana (badge)"}
               </label>
               <div className="flex items-center gap-3">
-                <select
+                <SelectBox
                   id="ap-tone"
                   value={formBadgeTone}
-                  onChange={(e) =>
-                    setFormBadgeTone(e.target.value as AnalysisBadgeTone)
-                  }
-                  className="ui-select flex-1"
-                >
-                  {ANALYSIS_BADGE_TONES.map((tone) => (
-                    <option key={tone} value={tone}>
-                      {getToneLabel(tone, locale)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setFormBadgeTone(val as AnalysisBadgeTone)}
+                  className="flex-1"
+                  options={ANALYSIS_BADGE_TONES.map((tone) => ({
+                    value: tone,
+                    label: getToneLabel(tone, locale),
+                  }))}
+                />
                 <Badge tone={formBadgeTone}>
                   {formLabelId.trim() || formCode.trim() || "Preview"}
                 </Badge>

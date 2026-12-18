@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 import { cn, formatInteger, formatWibDate } from "@/lib/utils";
 
 export interface MelPublicationRow {
@@ -810,41 +811,48 @@ export function MelDashboardPanel({ initialData, userRole }: MelDashboardProps) 
         </div>
 
         {detailTab === "orgs" ? (
-          <select
-            aria-label={locale === "en" ? "Sort organizations" : "Urutkan LSM"}
+          <SelectBox
+            ariaLabel={locale === "en" ? "Sort organizations" : "Urutkan LSM"}
             value={orgSort}
-            onChange={(e) => setOrgSort(e.target.value as OrgSortOrder)}
-            className="ui-select w-auto min-w-[175px]"
-          >
-            <option value="ready_desc">
-              {locale === "en"
-                ? "Most ready/published"
-                : "Siap & terbit terbanyak"}
-            </option>
-            <option value="reach_desc">
-              {locale === "en" ? "Highest reach" : "Jangkauan tertinggi"}
-            </option>
-            <option value="cases_desc">
-              {locale === "en" ? "Most cases" : "Kasus terbanyak"}
-            </option>
-            <option value="name_asc">
-              {locale === "en" ? "Name A–Z" : "Nama LSM A–Z"}
-            </option>
-          </select>
+            onChange={(val) => setOrgSort(val as OrgSortOrder)}
+            className="w-full sm:w-auto sm:min-w-[200px]"
+            options={[
+              {
+                value: "ready_desc",
+                label:
+                  locale === "en"
+                    ? "Most ready/published"
+                    : "Siap & terbit terbanyak",
+              },
+              {
+                value: "reach_desc",
+                label: locale === "en" ? "Highest reach" : "Jangkauan tertinggi",
+              },
+              {
+                value: "cases_desc",
+                label: locale === "en" ? "Most cases" : "Kasus terbanyak",
+              },
+              {
+                value: "name_asc",
+                label: locale === "en" ? "Name A–Z" : "Nama LSM A–Z",
+              },
+            ]}
+          />
         ) : detailTab === "publications" ? (
-          <select
-            aria-label={locale === "en" ? "Filter platform" : "Filter platform"}
+          <SelectBox
+            ariaLabel={locale === "en" ? "Filter platform" : "Filter platform"}
             value={pubPlatformFilter}
-            onChange={(e) => setPubPlatformFilter(e.target.value)}
-            className="ui-select w-auto min-w-[155px]"
-          >
-            <option value="all">{t.common.filterAll}</option>
-            <option value="instagram">Instagram</option>
-            <option value="tiktok">TikTok</option>
-            <option value="facebook">Facebook</option>
-            <option value="x">X</option>
-            <option value="whatsapp">WhatsApp</option>
-          </select>
+            onChange={setPubPlatformFilter}
+            className="w-full sm:w-auto sm:min-w-[170px]"
+            options={[
+              { value: "all", label: t.common.filterAll },
+              { value: "instagram", label: "Instagram" },
+              { value: "tiktok", label: "TikTok" },
+              { value: "facebook", label: "Facebook" },
+              { value: "x", label: "X" },
+              { value: "whatsapp", label: "WhatsApp" },
+            ]}
+          />
         ) : (
           <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
             <div className="relative min-w-0 flex-1 sm:w-56 lg:flex-none">
@@ -869,42 +877,44 @@ export function MelDashboardPanel({ initialData, userRole }: MelDashboardProps) 
               />
             </div>
             {surveyOrgOptions.length > 1 ? (
-              <select
-                aria-label={t.mel.surveyCols.org}
+              <SelectBox
+                ariaLabel={t.mel.surveyCols.org}
                 value={surveyOrgFilter}
-                onChange={(e) => {
-                  setSurveyOrgFilter(e.target.value);
+                searchable="auto"
+                onChange={(val) => {
+                  setSurveyOrgFilter(val);
                   setSurveyPage(1);
                 }}
-                className="ui-select w-auto min-w-[150px]"
-              >
-                <option value="all">{t.common.filterAll}</option>
-                {surveyOrgOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
+                className="w-full sm:w-auto sm:min-w-[175px]"
+                options={[
+                  { value: "all", label: t.common.filterAll },
+                  ...surveyOrgOptions.map((name) => ({
+                    value: name,
+                    label: name,
+                  })),
+                ]}
+              />
             ) : null}
-            <select
-              aria-label={t.mel.surveyCols.rating}
+            <SelectBox
+              ariaLabel={t.mel.surveyCols.rating}
               value={surveyRatingFilter}
-              onChange={(e) => {
-                setSurveyRatingFilter(
-                  e.target.value as "all" | "high" | "low",
-                );
+              onChange={(val) => {
+                setSurveyRatingFilter(val as "all" | "high" | "low");
                 setSurveyPage(1);
               }}
-              className="ui-select w-auto min-w-[130px]"
-            >
-              <option value="all">{t.common.filterAll}</option>
-              <option value="high">
-                {locale === "en" ? "Rating 4–5" : "Skor 4–5"}
-              </option>
-              <option value="low">
-                {locale === "en" ? "Rating 1–3" : "Skor 1–3"}
-              </option>
-            </select>
+              className="w-full sm:w-auto sm:min-w-[145px]"
+              options={[
+                { value: "all", label: t.common.filterAll },
+                {
+                  value: "high",
+                  label: locale === "en" ? "Rating 4–5" : "Skor 4–5",
+                },
+                {
+                  value: "low",
+                  label: locale === "en" ? "Rating 1–3" : "Skor 1–3",
+                },
+              ]}
+            />
           </div>
         )}
       </div>
@@ -1373,20 +1383,19 @@ export function MelDashboardPanel({ initialData, userRole }: MelDashboardProps) 
                 ? "Related case (optional)"
                 : "Terkait kasus (opsional)"}
             </label>
-            <select
+            <SelectBox
               id="survey-case"
-              autoFocus
               value={caseId}
-              onChange={(e) => setCaseId(e.target.value)}
-              className="ui-select"
-            >
-              <option value="">{t.common.filterAll}</option>
-              {data.orgCases.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
+              searchable="auto"
+              onChange={setCaseId}
+              options={[
+                { value: "", label: t.common.filterAll },
+                ...data.orgCases.map((c) => ({
+                  value: c.id,
+                  label: c.title,
+                })),
+              ]}
+            />
           </div>
 
           <div className="space-y-2">

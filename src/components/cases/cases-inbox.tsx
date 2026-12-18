@@ -37,6 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 import { cn, formatWibDate } from "@/lib/utils";
 
 export interface CaseInboxItem {
@@ -957,22 +958,22 @@ export function CasesInbox({
                 >
                   {t.inbox.tableCols.platform}
                 </label>
-                <select
+                <SelectBox
                   id="filter-platform"
                   value={platformFilter}
-                  onChange={(e) => {
-                    setPlatformFilter(e.target.value);
+                  searchable="auto"
+                  onChange={(val) => {
+                    setPlatformFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  {Object.entries(t.platforms).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    ...Object.entries(t.platforms).map(([key, label]) => ({
+                      value: key,
+                      label,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -982,22 +983,22 @@ export function CasesInbox({
                 >
                   {locale === "en" ? "Exact status" : "Status detail"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-status"
                   value={statusFilter}
-                  onChange={(e) => {
-                    setStatusFilter(e.target.value);
+                  searchable="auto"
+                  onChange={(val) => {
+                    setStatusFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  {Object.entries(t.statuses.case).map(([key, label]) => (
-                    <option key={key} value={key}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    ...Object.entries(t.statuses.case).map(([key, label]) => ({
+                      value: key,
+                      label,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -1007,33 +1008,31 @@ export function CasesInbox({
                 >
                   {t.inbox.tableCols.risk}
                 </label>
-                <select
+                <SelectBox
                   id="filter-risk"
                   value={riskFilter}
-                  onChange={(e) => {
-                    setRiskFilter(e.target.value);
+                  searchable="auto"
+                  onChange={(val) => {
+                    setRiskFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  <option value="none">{t.inbox.pendingAnalysisShort}</option>
-                  {(["rendah", "sedang", "tinggi", "ekstrem"] as const).map(
-                    (code) => (
-                      <option key={code} value={code}>
-                        {
-                          resolveAnalysisParameterDisplay(
-                            analysisParameters,
-                            "risk_level",
-                            code,
-                            locale,
-                            t.statuses.risk[code] ?? code,
-                          ).label
-                        }
-                      </option>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    { value: "none", label: t.inbox.pendingAnalysisShort },
+                    ...(["rendah", "sedang", "tinggi", "ekstrem"] as const).map(
+                      (code) => ({
+                        value: code,
+                        label: resolveAnalysisParameterDisplay(
+                          analysisParameters,
+                          "risk_level",
+                          code,
+                          locale,
+                          t.statuses.risk[code] ?? code,
+                        ).label,
+                      }),
                     ),
-                  )}
-                </select>
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -1043,23 +1042,29 @@ export function CasesInbox({
                 >
                   {locale === "en" ? "NVE indication" : "Indikasi NVE"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-nve"
                   value={nveFilter}
-                  onChange={(e) => {
-                    setNveFilter(e.target.value as "all" | "yes" | "no");
+                  onChange={(val) => {
+                    setNveFilter(val as "all" | "yes" | "no");
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  <option value="yes">
-                    {locale === "en" ? "NVE detected" : "Ada indikasi NVE"}
-                  </option>
-                  <option value="no">
-                    {locale === "en" ? "No NVE" : "Tanpa indikasi NVE"}
-                  </option>
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    {
+                      value: "yes",
+                      label:
+                        locale === "en"
+                          ? "NVE detected"
+                          : "Ada indikasi NVE",
+                    },
+                    {
+                      value: "no",
+                      label:
+                        locale === "en" ? "No NVE" : "Tanpa indikasi NVE",
+                    },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -1069,25 +1074,28 @@ export function CasesInbox({
                 >
                   Checklist
                 </label>
-                <select
+                <SelectBox
                   id="filter-checklist"
                   value={checklistFilter}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     setChecklistFilter(
-                      e.target.value as "all" | "complete" | "incomplete",
+                      val as "all" | "complete" | "incomplete",
                     );
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  <option value="complete">
-                    {locale === "en" ? "Complete (100%)" : "Lengkap (100%)"}
-                  </option>
-                  <option value="incomplete">
-                    {locale === "en" ? "Incomplete" : "Belum lengkap"}
-                  </option>
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    {
+                      value: "complete",
+                      label:
+                        locale === "en" ? "Complete (100%)" : "Lengkap (100%)",
+                    },
+                    {
+                      value: "incomplete",
+                      label: locale === "en" ? "Incomplete" : "Belum lengkap",
+                    },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -1097,22 +1105,23 @@ export function CasesInbox({
                 >
                   {locale === "en" ? "Created by" : "Dibuat oleh"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-creator"
                   value={creatorFilter}
-                  onChange={(e) => {
-                    setCreatorFilter(e.target.value);
+                  searchable="auto"
+                  searchThreshold={5}
+                  onChange={(val) => {
+                    setCreatorFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  {creatorOptions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    ...creatorOptions.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="space-y-1">
@@ -1122,25 +1131,28 @@ export function CasesInbox({
                 >
                   Reviewer
                 </label>
-                <select
+                <SelectBox
                   id="filter-reviewer"
                   value={reviewerFilter}
-                  onChange={(e) => {
-                    setReviewerFilter(e.target.value);
+                  searchable="auto"
+                  searchThreshold={5}
+                  onChange={(val) => {
+                    setReviewerFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  <option value="unassigned">
-                    {locale === "en" ? "Unassigned" : "Belum ditugaskan"}
-                  </option>
-                  {reviewerOptions.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    {
+                      value: "unassigned",
+                      label:
+                        locale === "en" ? "Unassigned" : "Belum ditugaskan",
+                    },
+                    ...reviewerOptions.map((r) => ({
+                      value: r.id,
+                      label: r.name,
+                    })),
+                  ]}
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1189,28 +1201,41 @@ export function CasesInbox({
                 >
                   {locale === "en" ? "Sort by" : "Urutkan"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-sort"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="ui-select"
-                >
-                  <option value="updated_desc">
-                    {locale === "en" ? "Newest updated" : "Terbaru diperbarui"}
-                  </option>
-                  <option value="updated_asc">
-                    {locale === "en" ? "Oldest updated" : "Terlama diperbarui"}
-                  </option>
-                  <option value="created_desc">
-                    {locale === "en" ? "Newest created" : "Terbaru dibuat"}
-                  </option>
-                  <option value="title_asc">
-                    {locale === "en" ? "Title A–Z" : "Judul A–Z"}
-                  </option>
-                  <option value="risk_desc">
-                    {locale === "en" ? "Highest risk" : "Risiko tertinggi"}
-                  </option>
-                </select>
+                  onChange={(val) => setSortBy(val as SortOption)}
+                  options={[
+                    {
+                      value: "updated_desc",
+                      label:
+                        locale === "en"
+                          ? "Newest updated"
+                          : "Terbaru diperbarui",
+                    },
+                    {
+                      value: "updated_asc",
+                      label:
+                        locale === "en"
+                          ? "Oldest updated"
+                          : "Terlama diperbarui",
+                    },
+                    {
+                      value: "created_desc",
+                      label:
+                        locale === "en" ? "Newest created" : "Terbaru dibuat",
+                    },
+                    {
+                      value: "title_asc",
+                      label: locale === "en" ? "Title A–Z" : "Judul A–Z",
+                    },
+                    {
+                      value: "risk_desc",
+                      label:
+                        locale === "en" ? "Highest risk" : "Risiko tertinggi",
+                    },
+                  ]}
+                />
               </div>
             </div>
 
@@ -1634,21 +1659,27 @@ export function CasesInbox({
                   ? `Showing ${pageStartIdx + 1}–${Math.min(pageStartIdx + pageSize, filtered.length)} of ${filtered.length}`
                   : `Menampilkan ${pageStartIdx + 1}–${Math.min(pageStartIdx + pageSize, filtered.length)} dari ${filtered.length}`}
               </span>
-              <label className="inline-flex items-center gap-1.5">
-                <span>{locale === "en" ? "Per page" : "Per halaman"}</span>
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
+              <div className="inline-flex items-center gap-1.5">
+                <span id="inbox-per-page-label">
+                  {locale === "en" ? "Per page" : "Per halaman"}
+                </span>
+                <SelectBox
+                  ariaLabelledBy="inbox-per-page-label"
+                  size="sm"
+                  className="w-24"
+                  buttonClassName="font-mono-ui text-xs tabular-nums"
+                  value={String(pageSize)}
+                  onChange={(val) => {
+                    setPageSize(Number(val));
                     setCurrentPage(1);
                   }}
-                  className="rounded-[6px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 font-mono-ui text-xs text-[var(--text-primary)]"
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                </select>
-              </label>
+                  options={[
+                    { value: "10", label: "10" },
+                    { value: "20", label: "20" },
+                    { value: "50", label: "50" },
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -1729,19 +1760,20 @@ export function CasesInbox({
               >
                 {t.inbox.sourcePlatformLabel}
               </label>
-              <select
+              <SelectBox
                 id="modal-case-platform"
                 value={sourcePlatform}
-                onChange={(e) => setSourcePlatform(e.target.value)}
-                className="ui-select"
-              >
-                <option value="instagram">{t.platforms.instagram}</option>
-                <option value="tiktok">{t.platforms.tiktok}</option>
-                <option value="facebook">{t.platforms.facebook}</option>
-                <option value="x">{t.platforms.x}</option>
-                <option value="whatsapp">{t.platforms.whatsapp}</option>
-                <option value="lainnya">{t.platforms.lainnya}</option>
-              </select>
+                searchable="auto"
+                onChange={setSourcePlatform}
+                options={[
+                  { value: "instagram", label: t.platforms.instagram },
+                  { value: "tiktok", label: t.platforms.tiktok },
+                  { value: "facebook", label: t.platforms.facebook },
+                  { value: "x", label: t.platforms.x },
+                  { value: "whatsapp", label: t.platforms.whatsapp },
+                  { value: "lainnya", label: t.platforms.lainnya },
+                ]}
+              />
             </div>
           </div>
 

@@ -199,6 +199,16 @@ dialog.ui-modal:modal {
   overscroll-behavior: contain;
 }
 
+.ui-select-popover[popover]:not(:popover-open) {
+  display: none;
+}
+
+@supports not selector(:popover-open) {
+  .ui-select-popover[popover]:not(.\:popover-open) {
+    display: none;
+  }
+}
+
 dialog.ui-modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;

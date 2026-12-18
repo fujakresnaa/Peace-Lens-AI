@@ -456,13 +456,16 @@ describe.skipIf(!hasDb)("Pedoman Gaya Bahasa Bersama (Style Guide + RLS + Pemeri
     const [bersinergi] = await db
       .select()
       .from(organizations)
-      .where(eq(organizations.slug, "bersinergi-koordinator"))
+      .where(eq(organizations.slug, "bersinergi"))
       .limit(1);
     const [admin] = await db
       .select()
       .from(users)
       .where(eq(users.role, "admin"))
       .limit(1);
+
+    expect(bersinergi).toBeDefined();
+    expect(admin).toBeDefined();
 
     const adminCtx = {
       organizationId: bersinergi.id,

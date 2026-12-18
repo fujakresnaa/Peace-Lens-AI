@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 
 interface CandidateModel {
   name: string;
@@ -1032,23 +1033,24 @@ export function AdminModelsPanel({ initialData }: AdminModelsOverviewProps) {
             >
               {t.adminModels.primaryLabel}
             </label>
-            <select
+            <SelectBox
               id="modal-primary-model"
-              autoFocus
               value={primaryDraft}
-              onChange={(e) => {
-                const nextPrimary = e.target.value;
+              searchable
+              onChange={(nextPrimary) => {
                 setPrimaryDraft(nextPrimary);
                 setFallbackDraft((prev) => prev.filter((x) => x !== nextPrimary));
               }}
-              className="ui-select"
-            >
-              {data.candidates.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name} ({c.envBinding})
-                </option>
-              ))}
-            </select>
+              options={data.candidates.map((c) => ({
+                value: c.name,
+                label: c.name,
+                description:
+                  c.rpm !== null
+                    ? `${c.envBinding} · ~${c.rpm} RPM`
+                    : c.envBinding,
+                keywords: c.envBinding,
+              }))}
+            />
           </div>
 
           <div className="space-y-2">

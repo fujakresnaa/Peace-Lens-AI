@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 import { cn, formatWibDate } from "@/lib/utils";
 
 export interface ContextDocRow {
@@ -818,28 +819,34 @@ export function ContextLibraryPanel({
               />
             </div>
 
-            <select
-              aria-label={locale === "en" ? "Sort documents" : "Urutkan dokumen"}
+            <SelectBox
+              ariaLabel={locale === "en" ? "Sort documents" : "Urutkan dokumen"}
               value={sortOrder}
-              onChange={(e) => {
-                setSortOrder(e.target.value as SortOrder);
+              onChange={(val) => {
+                setSortOrder(val as SortOrder);
                 setCurrentPage(1);
               }}
-              className="ui-select w-auto min-w-[148px]"
-            >
-              <option value="newest">
-                {locale === "en" ? "Newest updated" : "Terbaru"}
-              </option>
-              <option value="oldest">
-                {locale === "en" ? "Oldest updated" : "Terlama"}
-              </option>
-              <option value="chunks_desc">
-                {locale === "en" ? "Most RAG chunks" : "Chunks terbanyak"}
-              </option>
-              <option value="title_asc">
-                {locale === "en" ? "Title A–Z" : "Judul A–Z"}
-              </option>
-            </select>
+              className="w-full sm:w-auto sm:min-w-[168px]"
+              options={[
+                {
+                  value: "newest",
+                  label: locale === "en" ? "Newest updated" : "Terbaru",
+                },
+                {
+                  value: "oldest",
+                  label: locale === "en" ? "Oldest updated" : "Terlama",
+                },
+                {
+                  value: "chunks_desc",
+                  label:
+                    locale === "en" ? "Most RAG chunks" : "Chunks terbanyak",
+                },
+                {
+                  value: "title_asc",
+                  label: locale === "en" ? "Title A–Z" : "Judul A–Z",
+                },
+              ]}
+            />
 
             <Button
               type="button"
@@ -871,22 +878,22 @@ export function ContextLibraryPanel({
                 >
                   {locale === "en" ? "File format" : "Format berkas"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-ext"
                   value={extFilter}
-                  onChange={(e) => {
-                    setExtFilter(e.target.value);
+                  onChange={(val) => {
+                    setExtFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  <option value=".pdf">PDF</option>
-                  <option value=".docx">DOCX</option>
-                  <option value=".md">Markdown (.md)</option>
-                  <option value=".csv">CSV</option>
-                  <option value=".txt">Plain text (.txt)</option>
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    { value: ".pdf", label: "PDF" },
+                    { value: ".docx", label: "DOCX" },
+                    { value: ".md", label: "Markdown (.md)" },
+                    { value: ".csv", label: "CSV" },
+                    { value: ".txt", label: "Plain text (.txt)" },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -896,29 +903,37 @@ export function ContextLibraryPanel({
                 >
                   {locale === "en" ? "Library scope" : "Cakupan pustaka"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-ownership"
                   value={ownershipFilter}
-                  onChange={(e) => {
-                    setOwnershipFilter(e.target.value as OwnershipFilter);
+                  onChange={(val) => {
+                    setOwnershipFilter(val as OwnershipFilter);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">
-                    {locale === "en"
-                      ? "All (Coalition + My NGO)"
-                      : "Semua (Koalisi + LSM Saya)"}
-                  </option>
-                  <option value="own">
-                    {locale === "en" ? "My NGO uploads" : "Unggahan LSM saya"}
-                  </option>
-                  <option value="coalition">
-                    {locale === "en"
-                      ? "Shared by partner NGOs"
-                      : "Dibagikan LSM mitra"}
-                  </option>
-                </select>
+                  options={[
+                    {
+                      value: "all",
+                      label:
+                        locale === "en"
+                          ? "All (Coalition + My NGO)"
+                          : "Semua (Koalisi + LSM Saya)",
+                    },
+                    {
+                      value: "own",
+                      label:
+                        locale === "en"
+                          ? "My NGO uploads"
+                          : "Unggahan LSM saya",
+                    },
+                    {
+                      value: "coalition",
+                      label:
+                        locale === "en"
+                          ? "Shared by partner NGOs"
+                          : "Dibagikan LSM mitra",
+                    },
+                  ]}
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -928,22 +943,23 @@ export function ContextLibraryPanel({
                 >
                   {locale === "en" ? "Uploaded by" : "Diunggah oleh"}
                 </label>
-                <select
+                <SelectBox
                   id="filter-uploader"
                   value={uploaderFilter}
-                  onChange={(e) => {
-                    setUploaderFilter(e.target.value);
+                  searchable="auto"
+                  searchThreshold={5}
+                  onChange={(val) => {
+                    setUploaderFilter(val);
                     setCurrentPage(1);
                   }}
-                  className="ui-select"
-                >
-                  <option value="all">{t.common.filterAll}</option>
-                  {uploaderOptions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: "all", label: t.common.filterAll },
+                    ...uploaderOptions.map((name) => ({
+                      value: name,
+                      label: name,
+                    })),
+                  ]}
+                />
               </div>
             </CardContent>
           </Card>
@@ -1264,19 +1280,22 @@ export function ContextLibraryPanel({
                   ? `Showing ${pageStartIdx + 1}–${Math.min(pageStartIdx + pageSize, filteredDocs.length)} of ${filteredDocs.length}`
                   : `Menampilkan ${pageStartIdx + 1}–${Math.min(pageStartIdx + pageSize, filteredDocs.length)} dari ${filteredDocs.length}`}
               </span>
-              <select
-                aria-label={locale === "en" ? "Rows per page" : "Per halaman"}
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
+              <SelectBox
+                ariaLabel={locale === "en" ? "Rows per page" : "Per halaman"}
+                size="sm"
+                className="w-auto min-w-[116px]"
+                buttonClassName="font-mono-ui text-xs tabular-nums"
+                value={String(pageSize)}
+                onChange={(val) => {
+                  setPageSize(Number(val));
                   setCurrentPage(1);
                 }}
-                className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-2 py-1 font-mono-ui text-xs tabular-nums text-[var(--text-primary)]"
-              >
-                <option value={10}>10 / hal</option>
-                <option value={20}>20 / hal</option>
-                <option value={50}>50 / hal</option>
-              </select>
+                options={[
+                  { value: "10", label: "10 / hal" },
+                  { value: "20", label: "20 / hal" },
+                  { value: "50", label: "50 / hal" },
+                ]}
+              />
             </div>
             <div className="flex items-center gap-2">
               <button

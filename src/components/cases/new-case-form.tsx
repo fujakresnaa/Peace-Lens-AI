@@ -8,6 +8,7 @@ import { useI18n } from "@/components/layout/i18n-provider";
 import { PrivacyNotice } from "@/components/layout/privacy-notice";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { SelectBox } from "@/components/ui/select-box";
 
 export function NewCaseForm() {
   const router = useRouter();
@@ -114,20 +115,20 @@ export function NewCaseForm() {
                   >
                     {t.inbox.sourcePlatformLabel}
                   </label>
-                  <select
+                  <SelectBox
                     id="source-platform"
                     name="sourcePlatform"
                     value={sourcePlatform}
-                    onChange={(e) => setSourcePlatform(e.target.value)}
-                    className="ui-select"
-                  >
-                    <option value="instagram">{t.platforms.instagram}</option>
-                    <option value="tiktok">{t.platforms.tiktok}</option>
-                    <option value="facebook">{t.platforms.facebook}</option>
-                    <option value="x">{t.platforms.x}</option>
-                    <option value="whatsapp">{t.platforms.whatsapp}</option>
-                    <option value="lainnya">{t.platforms.lainnya}</option>
-                  </select>
+                    onChange={setSourcePlatform}
+                    options={[
+                      { value: "instagram", label: t.platforms.instagram },
+                      { value: "tiktok", label: t.platforms.tiktok },
+                      { value: "facebook", label: t.platforms.facebook },
+                      { value: "x", label: t.platforms.x },
+                      { value: "whatsapp", label: t.platforms.whatsapp },
+                      { value: "lainnya", label: t.platforms.lainnya },
+                    ]}
+                  />
                 </div>
               </div>
 

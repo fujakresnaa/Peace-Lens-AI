@@ -58,6 +58,9 @@ export function ModalDialog({
 
     let pressedOutside = false;
     const isOutside = (e: PointerEvent) => {
+      if (e.target instanceof Node && dialog.contains(e.target)) {
+        return false;
+      }
       const rect = dialog.getBoundingClientRect();
       return (
         e.clientX < rect.left ||

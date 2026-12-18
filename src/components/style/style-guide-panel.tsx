@@ -37,6 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
+import { SelectBox } from "@/components/ui/select-box";
 
 export interface StyleGuideRecord {
   id: string;
@@ -2283,25 +2284,26 @@ export function StyleGuidePanel({
               >
                 {locale === "en" ? "Category" : "Kategori"}
               </label>
-              <select
+              <SelectBox
                 id="chk-category"
                 value={chkCategory}
-                onChange={(e) =>
-                  setChkCategory(e.target.value as ChecklistCategory)
-                }
-                className="ui-select"
-              >
-                <option value="akurasi">
-                  {locale === "en" ? "Accuracy" : "Akurasi"}
-                </option>
-                <option value="etika">
-                  {locale === "en" ? "Ethics" : "Etika"}
-                </option>
-                <option value="gedsi">GEDSI</option>
-                <option value="privasi">
-                  {locale === "en" ? "Privacy" : "Privasi"}
-                </option>
-              </select>
+                onChange={(val) => setChkCategory(val as ChecklistCategory)}
+                options={[
+                  {
+                    value: "akurasi",
+                    label: locale === "en" ? "Accuracy" : "Akurasi",
+                  },
+                  {
+                    value: "etika",
+                    label: locale === "en" ? "Ethics" : "Etika",
+                  },
+                  { value: "gedsi", label: "GEDSI" },
+                  {
+                    value: "privasi",
+                    label: locale === "en" ? "Privacy" : "Privasi",
+                  },
+                ]}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -2707,25 +2709,29 @@ export function StyleGuidePanel({
               >
                 {locale === "en" ? "Target rule layer" : "Lapisan aturan"}
               </label>
-              <select
+              <SelectBox
                 id="forbidden-scope-select"
                 value={forbiddenScope}
-                onChange={(e) =>
-                  setForbiddenScope(e.target.value as "global" | "organization")
+                onChange={(val) =>
+                  setForbiddenScope(val as "global" | "organization")
                 }
-                className="ui-select"
-              >
-                <option value="global">
-                  {locale === "en"
-                    ? "Shared Coalition Standard (5 NGOs)"
-                    : "Standar Bersama (5 LSM)"}
-                </option>
-                <option value="organization">
-                  {locale === "en"
-                    ? `${organizationName} Override`
-                    : `Tambahan khusus ${organizationName}`}
-                </option>
-              </select>
+                options={[
+                  {
+                    value: "global",
+                    label:
+                      locale === "en"
+                        ? "Shared Coalition Standard (5 NGOs)"
+                        : "Standar Bersama (5 LSM)",
+                  },
+                  {
+                    value: "organization",
+                    label:
+                      locale === "en"
+                        ? `${organizationName} Override`
+                        : `Tambahan khusus ${organizationName}`,
+                  },
+                ]}
+              />
             </div>
           ) : (
             <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
