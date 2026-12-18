@@ -35,6 +35,8 @@ export const auth = betterAuth({
   trustedOrigins: resolveTrustedOrigins(),
   advanced: {
     useSecureCookies,
+    // Wajib di belakang reverse proxy Traefik/Dokploy agar x-forwarded-host & x-forwarded-proto terbaca
+    trustedProxyHeaders: true,
   },
   database: drizzleAdapter(db, {
     provider: "pg",
