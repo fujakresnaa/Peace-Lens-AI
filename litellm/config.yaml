@@ -1,0 +1,125 @@
+# ==============================================================================
+# LiteLLM Gateway Configuration - Peace Lens AI
+# Diperbarui otomatis dari halaman Admin Model tanpa mengubah kode aplikasi.
+# ==============================================================================
+model_list:
+  - model_name: analysis-model
+    litellm_params:
+      model: os.environ/GROQ_FALLBACK_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 30
+      max_parallel_requests: 4
+  - model_name: draft-model
+    litellm_params:
+      model: os.environ/GROQ_FALLBACK_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 30
+      max_parallel_requests: 4
+  - model_name: check-model
+    litellm_params:
+      model: os.environ/GROQ_QWEN_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 30
+      max_parallel_requests: 4
+  - model_name: fallback-groq-oss
+    litellm_params:
+      model: os.environ/GROQ_FALLBACK_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 30
+      max_parallel_requests: 4
+  - model_name: fallback-groq-20b
+    litellm_params:
+      model: os.environ/GROQ_FAST_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 30
+      max_parallel_requests: 4
+  - model_name: fallback-groq-qwen
+    litellm_params:
+      model: os.environ/GROQ_QWEN_MODEL
+      api_key: os.environ/GROQ_API_KEY
+      rpm: 30
+      max_parallel_requests: 4
+  - model_name: fallback-openrouter-nvidia
+    litellm_params:
+      model: os.environ/OPENROUTER_NVIDIA_MODEL
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 20
+      max_parallel_requests: 4
+  - model_name: fallback-openrouter-lightning
+    litellm_params:
+      model: os.environ/OPENROUTER_LIGHTNING_MODEL
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 20
+      max_parallel_requests: 4
+  - model_name: fallback-openrouter-glm
+    litellm_params:
+      model: os.environ/OPENROUTER_GLM_MODEL
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 20
+      max_parallel_requests: 4
+  - model_name: fallback-openrouter-gemma
+    litellm_params:
+      model: os.environ/OPENROUTER_FALLBACK_MODEL
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 15
+      max_parallel_requests: 3
+  - model_name: fallback-openrouter-gemma-fast
+    litellm_params:
+      model: os.environ/OPENROUTER_FAST_MODEL
+      api_key: os.environ/OPENROUTER_API_KEY
+      rpm: 20
+      max_parallel_requests: 4
+  - model_name: primary-gemini-flash
+    litellm_params:
+      model: os.environ/GEMINI_FLASH_MODEL
+      api_key: os.environ/GEMINI_API_KEY
+      rpm: 10
+      max_parallel_requests: 4
+  - model_name: primary-gemini-flash-lite
+    litellm_params:
+      model: os.environ/GEMINI_FLASH_LITE_MODEL
+      api_key: os.environ/GEMINI_API_KEY
+      rpm: 15
+      max_parallel_requests: 5
+  - model_name: embedding-model
+    litellm_params:
+      model: os.environ/OPENROUTER_EMBEDDING_MODEL
+      api_key: os.environ/OPENROUTER_API_KEY
+router_settings:
+  routing_strategy: least-busy
+  num_retries: 0
+  allowed_fails: 1
+  cooldown_time: 60
+  timeout: 30
+  retry_policy:
+    RateLimitErrorRetries: 0
+    TimeoutErrorRetries: 0
+    InternalServerErrorRetries: 1
+    AuthenticationErrorRetries: 0
+    BadRequestErrorRetries: 0
+  fallbacks:
+    - analysis-model:
+        - fallback-groq-qwen
+        - fallback-groq-20b
+        - fallback-openrouter-nvidia
+        - fallback-openrouter-lightning
+    - draft-model:
+        - fallback-groq-20b
+        - fallback-openrouter-nvidia
+        - fallback-openrouter-lightning
+        - fallback-openrouter-glm
+    - check-model:
+        - fallback-groq-20b
+        - fallback-openrouter-nvidia
+        - fallback-openrouter-lightning
+  default_fallbacks:
+    - fallback-groq-20b
+    - fallback-openrouter-nvidia
+    - fallback-openrouter-lightning
+    - fallback-openrouter-glm
+  redis_host: os.environ/LITELLM_REDIS_HOST
+  redis_port: os.environ/LITELLM_REDIS_PORT
+  redis_password: os.environ/LITELLM_REDIS_PASSWORD
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  drop_params: true

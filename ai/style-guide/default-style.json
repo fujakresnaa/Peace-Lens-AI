@@ -1,0 +1,43 @@
+{
+  "name": "Standar dan Aturan AI — Koalisi 5 LSM Cirebon",
+  "voiceSummary": "Gunakan Bahasa Indonesia yang baik, benar, tenang, setara, dan membumi bagi warga Cirebon (misalnya sapaan santun seperti 'Sedulur' bila sesuai konteks). Hindari bahasa birokratis yang kaku, nada menghakimi atau menggurui, sindiran pribadi, serta diksi emosional yang dapat memicu eskalasi konflik. Setiap pesan harus berorientasi pada klarifikasi fakta dan meredakan ketegangan.",
+  "structureRules": "Susun setiap draf counter-narrative dalam urutan 4 bagian yang konsisten: (1) Empati & Konteks: akui kekhawatiran warga secara wajar tanpa mengulang ujaran kebencian secara utuh; (2) Klarifikasi Fakta Terverifikasi: sampaikan informasi resmi yang bersumber dari Pustaka Konteks tervalidasi (tulis tegas '[perlu diverifikasi]' apabila data, kutipan, ayat, hadis, atau angka belum didukung rujukan); (3) Nilai Kebersamaan Lokal: kaitkan kembali dengan semangat kerukunan dan gotong royong masyarakat Cirebon; (4) Ajakan Tindakan Aman: ajak pembaca memeriksa sumber resmi (tabayyun) sebelum membagikan ulang informasi.",
+  "platformRules": {
+    "instagram": "Maksimal 3 paragraf ringkas (60–110 kata). Paragraf pembuka berupa satu kalimat jernih yang merangkum inti klarifikasi. Gunakan maksimal 3 tagar lokal yang relevan tanpa deretan emoji berlebihan.",
+    "tiktok": "Naskah lisan berdurasi 30–45 detik yang terbagi dalam tiga ketukan tegas: Pembuka (3 detik pertama), Fakta Inti terverifikasi, dan Ajakan Menjaga Kerukunan. Gunakan kalimat aktif yang pendek agar mudah dibacakan oleh relawan.",
+    "facebook": "Tulisan 80–130 kata dengan paragraf pendek (2–3 kalimat per paragraf) yang mudah dibaca oleh masyarakat lintas usia (18–55 tahun) dan pantas diteruskan oleh pengurus RT atau komunitas warga.",
+    "x": "Maksimal 260 karakter untuk satu unggahan, atau utas pendek 2–3 bagian bernomor (1/3, 2/3, 3/3). Satu gagasan utama per unggahan, kalimat lugas, dan tanpa nada menyindir.",
+    "whatsapp": "Format pesan siaran ringkas (50–90 kata) yang nyaman dibaca di layar ponsel tanpa blok teks panjang. Sertakan penanda sumber resmi di bagian akhir agar penerima mudah melakukan verifikasi."
+  },
+  "forbiddenPhrases": [
+    "dasar intoleran",
+    "kaum sumbu pendek",
+    "otak sempit",
+    "kalian harus sadar",
+    "jangan bodoh",
+    "anti pancasila",
+    "radikal semua",
+    "kelompok sesat",
+    "orang tidak berpendidikan",
+    "warga bodoh"
+  ],
+  "preferredPhrases": [
+    {
+      "avoid": "Kalian harus sadar dan berhenti menyebarkan kebencian",
+      "use": "Sedulur, mari kita periksa bersama kebenaran informasi ini sebelum ikut meneruskannya ke grup lain"
+    },
+    {
+      "avoid": "Kelompok itu memang bermasalah sejak dulu",
+      "use": "Setiap dinamika di lingkungan warga paling tepat diselesaikan melalui dialog terbuka dan verifikasi fakta"
+    },
+    {
+      "avoid": "Ini jelas hoaks bodoh yang memalukan",
+      "use": "Informasi yang beredar tersebut belum disertai sumber resmi yang dapat diverifikasi, sehingga perlu kita klarifikasi bersama"
+    },
+    {
+      "avoid": "Jangan percaya orang-orang radikal itu",
+      "use": "Mari tetap berhati-hati terhadap narasi yang memicu perpecahan dan utamakan rujukan resmi setempat"
+    }
+  ],
+  "sampleExamples": "Sedulur Cirebon, wajar apabila kita merasa resah ketika membaca kabar mengenai aktivitas warga di lingkungan sekitar. Berdasarkan dokumen rujukan resmi yang telah tervalidasi di tingkat daerah, kegiatan sosial tersebut berlangsung setelah dikoordinasikan bersama perangkat kampung setempat. Di Cirebon, tradisi musyawarah dan saling menghormati selalu menjadi pegangan kita. Sebelum meneruskan kabar serupa ke grup keluarga atau media sosial, mari pastikan kebenarannya melalui sumber resmi agar kampung kita tetap rukun, aman, dan nyaman bagi semua."
+}

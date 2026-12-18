@@ -1,0 +1,29 @@
+# Dependencies & build caches
+node_modules/
+.next/
+out/
+dist/
+coverage/
+tsconfig.tsbuildinfo
+
+# Git & CI metadata
+.git/
+.github/
+.agents/
+
+# Secrets & local env (keep .env.example as template only)
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Runtime data, backups, and exports
+backups/
+exports/
+uploads/
+volumes/
+dify/
+
+# Logs & OS artifacts
+*.log
+.DS_Store

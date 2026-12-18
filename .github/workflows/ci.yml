@@ -1,0 +1,103 @@
+name: CI Verification
+
+on:
+  pull_request:
+    branches: ["main", "develop"]
+  push:
+    branches: ["develop"]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, Typecheck, Tests & Production Build
+    runs-on: ubuntu-latest
+
+    services:
+      app-db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: peacelens
+          POSTGRES_USER: peacelens_owner
+          POSTGRES_PASSWORD: ci_owner_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U peacelens_owner -d peacelens"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      DATABASE_MIGRATION_URL: postgresql://peacelens_owner:ci_owner_password@127.0.0.1:5432/peacelens
+      DATABASE_URL: postgresql://peacelens_app:ci_app_password@127.0.0.1:5432/peacelens
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ci-only-secret-key-minimum-32-chars-long
+      SEED_ADMIN_PASSWORD: CiAdminPassword2026!
+      SEED_DEFAULT_USER_PASSWORD: CiStaffPassword2026!
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Initialize non-owner app DB role (RLS) & pgvector
+        run: |
+          PGPASSWORD=ci_owner_password psql -h 127.0.0.1 -U peacelens_owner -d peacelens -v ON_ERROR_STOP=1 <<'EOSQL'
+            DO $$
+            BEGIN
+              IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'peacelens_app') THEN
+                CREATE ROLE peacelens_app LOGIN PASSWORD 'ci_app_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+              END IF;
+            END
+            $$;
+            CREATE EXTENSION IF NOT EXISTS pgcrypto;
+            CREATE EXTENSION IF NOT EXISTS vector;
+            GRANT CONNECT ON DATABASE peacelens TO peacelens_app;
+            GRANT USAGE ON SCHEMA public TO peacelens_app;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO peacelens_app;
+            ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO peacelens_app;
+          EOSQL
+
+      - name: Run DB migrations & seed
+        run: |
+          npm run db:migrate
+          npm run db:seed
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit & Integration Tests
+        run: npm run test:all
+
+      - name: Next.js Production Build
+        run: npm run build
+
+      - name: Validate Production Compose Syntax
+        env:
+          APP_IMAGE: ghcr.io/example/peace-lens-ai:latest
+          POSTGRES_PASSWORD: ci_owner_password
+          APP_DB_PASSWORD: ci_app_password
+          LITELLM_REDIS_PASSWORD: ci_redis_password
+          LITELLM_MASTER_KEY: sk-ci-master-key
+          NEXT_PUBLIC_APP_URL: https://peacelens.example.org
+          BETTER_AUTH_URL: https://peacelens.example.org
+          BETTER_AUTH_SECRET: ci-only-secret-key-minimum-32-chars-long
+        run: docker compose -f docker-compose.prod.yml config -q

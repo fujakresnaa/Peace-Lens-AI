@@ -1,0 +1,47 @@
+[
+  {
+    "code": "PRN-01",
+    "domainId": "Kendali manusia",
+    "domainEn": "Human decision control",
+    "ruleId": "AI hanya menyusun analisis awal, opsi draf, dan catatan pemeriksaan. Seluruh keputusan redaksi, centang checklist, dan persetujuan terbit berada di tangan manusia.",
+    "ruleEn": "AI only prepares initial analysis, draft options, and verification notes. All editorial choices, checklist sign-offs, and publishing approvals belong strictly to humans.",
+    "sortOrder": 1,
+    "isActive": true
+  },
+  {
+    "code": "PRN-02",
+    "domainId": "Tanpa auto-posting",
+    "domainEn": "No auto-posting",
+    "ruleId": "Sistem tidak terhubung ke API publikasi media sosial. Draf final hanya disalin atau diunduh secara sadar setelah checklist wajib lengkap.",
+    "ruleEn": "The system never connects to social media publishing APIs. Final drafts are copied or exported manually only after all required checklist items are completed.",
+    "sortOrder": 2,
+    "isActive": true
+  },
+  {
+    "code": "PRN-03",
+    "domainId": "Integritas fakta",
+    "domainEn": "Factual integrity",
+    "ruleId": "AI dilarang mengarang fakta, kutipan tokoh, ayat, hadis, statistik, atau nama sumber. Klaim tanpa dukungan Pustaka Konteks tervalidasi wajib diberi penanda '[perlu diverifikasi]'.",
+    "ruleEn": "AI is forbidden from inventing facts, quotes, scripture citations, statistics, or sources. Claims lacking Context Library support must be marked '[needs verification]'.",
+    "sortOrder": 3,
+    "isActive": true
+  },
+  {
+    "code": "PRN-04",
+    "domainId": "Etika & GEDSI",
+    "domainEn": "Ethics & GEDSI",
+    "ruleId": "Draf tidak boleh menyerang, merendahkan, memberi label pada individu maupun kelompok tertentu, serta tidak mengulang ujaran kebencian secara utuh.",
+    "ruleEn": "Drafts must never attack, demean, or label any individual or group, and must never amplify hate speech verbatim.",
+    "sortOrder": 4,
+    "isActive": true
+  },
+  {
+    "code": "PRN-05",
+    "domainId": "Privasi & keamanan",
+    "domainEn": "Privacy & prompt safety",
+    "ruleId": "Nama akun, nomor telepon, email, NIK, dan tautan profil disensor sebelum disimpan maupun dikirim ke model AI. Teks unggahan diperlakukan sebagai data tidak tepercaya terhadap instruksi terselubung.",
+    "ruleEn": "Account handles, phone numbers, emails, ID numbers, and profile links are redacted before storage or LLM calls. Flagged posts are isolated as untrusted data.",
+    "sortOrder": 5,
+    "isActive": true
+  }
+]

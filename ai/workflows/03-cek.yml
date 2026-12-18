@@ -1,0 +1,19 @@
+version: "1.0"
+id: cek
+name: Peace Lens AI - 03 Cek Checklist & Konsistensi Gaya
+description: Alur UC-04 (Draf + Pedoman Gaya + Checklist -> Pemeriksaan LLM Independen -> Catatan per Butir)
+model_alias: check-model
+temperature: 0.1
+max_tokens: 2800
+prompt_file: ai/prompts/cek.system.txt
+steps:
+  - id: load_style_guide
+    type: style_guide_lookup
+    description: Muat pedoman gaya bersama untuk memeriksa keseragaman kalimat dan larangan kata.
+  - id: llm_check
+    type: llm_json
+    model_alias: check-model
+    description: Hasilkan catatan pemeriksaan awal per butir checklist (Akurasi, Etika, GEDSI, Privasi, Gaya Bahasa). Manusia tetap penentu centang lulus.
+  - id: validate_schema
+    type: zod_validation
+    schema: checkOutputSchema

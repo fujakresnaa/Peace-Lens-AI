@@ -1,0 +1,82 @@
+[
+  {
+    "code": "AKR-01",
+    "category": "akurasi",
+    "title": "Fakta, kutipan, ayat, dan hadis terverifikasi",
+    "description": "Pastikan tidak ada fakta, angka, statistik, nama tokoh, ayat, atau hadis yang dikarang tanpa rujukan jelas.",
+    "sortOrder": 1,
+    "isRequired": true
+  },
+  {
+    "code": "AKR-02",
+    "category": "akurasi",
+    "title": "Klaim tanpa sumber ditandai 'perlu diverifikasi'",
+    "description": "Setiap klaim yang belum didukung pustaka konteks tervalidasi harus diberi penanda 'perlu diverifikasi' atau dihapus sebelum terbit.",
+    "sortOrder": 2,
+    "isRequired": true
+  },
+  {
+    "code": "AKR-03",
+    "category": "akurasi",
+    "title": "Konteks lokal Cirebon akurat dan proporsional",
+    "description": "Istilah lokal, referensi tradisi, atau konteks kejadian di Cirebon relevan dan tidak menyamaratakan komunitas.",
+    "sortOrder": 3,
+    "isRequired": true
+  },
+  {
+    "code": "ETK-01",
+    "category": "etika",
+    "title": "Tidak menyerang, merendahkan, atau melabeli",
+    "description": "Draf tidak menggunakan ejekan, label merendahkan, atau serangan pribadi terhadap individu maupun kelompok mana pun.",
+    "sortOrder": 4,
+    "isRequired": true
+  },
+  {
+    "code": "ETK-02",
+    "category": "etika",
+    "title": "Tidak mengulang ujaran kebencian secara utuh",
+    "description": "Narasi balasan tidak menyalin ulang kalimat kebencian/provokasi mentah secara utuh sehingga ikut menyebarkannya.",
+    "sortOrder": 5,
+    "isRequired": true
+  },
+  {
+    "code": "ETK-03",
+    "category": "etika",
+    "title": "Nada tenang, berempati, dan sesuai pedoman gaya bersama",
+    "description": "Pilihan kata seragam dengan Pedoman Gaya Bahasa Bersama LSM Cirebon (hangat, membumi, tidak menggurui, tidak memicu eskalasi).",
+    "sortOrder": 6,
+    "isRequired": true
+  },
+  {
+    "code": "GDS-01",
+    "category": "gedsi",
+    "title": "Bahasa inklusif gender dan kelompok rentan (GEDSI)",
+    "description": "Tidak mengandung bias gender, stigma terhadap penyandang disabilitas, kelompok minoritas, atau kelompok rentan.",
+    "sortOrder": 7,
+    "isRequired": true
+  },
+  {
+    "code": "GDS-02",
+    "category": "gedsi",
+    "title": "Berperspektif perlindungan korban",
+    "description": "Melindungi martabat pihak terdampak dan tidak menyalahkan korban intoleransi atau ujaran kebencian.",
+    "sortOrder": 8,
+    "isRequired": true
+  },
+  {
+    "code": "PRV-01",
+    "category": "privasi",
+    "title": "Identitas pembuat unggahan bermasalah terhapus",
+    "description": "Tidak mencantumkan nama akun, tautan profil, nomor telepon, email, NIK, atau tangkapan identitas pembuat unggahan asal.",
+    "sortOrder": 9,
+    "isRequired": true
+  },
+  {
+    "code": "PRV-02",
+    "category": "privasi",
+    "title": "Data pribadi warga dan relawan terlindungi",
+    "description": "Tidak ada informasi sensitif atau data pribadi narasumber/relawan yang berisiko doxxing atau ancaman keamanan.",
+    "sortOrder": 10,
+    "isRequired": true
+  }
+]

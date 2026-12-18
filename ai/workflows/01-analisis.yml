@@ -1,0 +1,22 @@
+version: "1.0"
+id: analisis
+name: Peace Lens AI - 01 Analisis
+description: Alur UC-02 (Redaksi PII -> Sanitasi Delimiter -> Klasifikasi LLM -> Validasi JSON)
+model_alias: analysis-model
+temperature: 0.2
+max_tokens: 2000
+prompt_file: ai/prompts/analisis.system.txt
+steps:
+  - id: redact_pii
+    type: pii_redaction
+    description: Hapus nama akun, nomor telepon, email, NIK, dan tautan profil sebelum dikirim ke model.
+  - id: sanitize_untrusted
+    type: delimiter_sanitization
+    description: Netralkan tag delimiter di dalam teks unggahan agar instruksi terselubung diabaikan.
+  - id: llm_classify
+    type: llm_json
+    model_alias: analysis-model
+    description: Klasifikasikan jenis narasi, kelompok sasaran, teknik manipulasi, risiko, indikasi NVE, dan saran tindak lanjut.
+  - id: validate_schema
+    type: zod_validation
+    schema: analysisOutputSchema

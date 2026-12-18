@@ -1,0 +1,28 @@
+version: "1.0"
+id: draf
+name: Peace Lens AI - 02 Draf Counter-Narrative (RAG + Pedoman Gaya)
+description: Alur UC-03 (Retrieval Pustaka Tervalidasi + Injeksi Pedoman Gaya Bersama -> Penyusunan 2-3 Opsi Draf -> Validasi JSON)
+model_alias: draft-model
+embedding_alias: embedding-model
+temperature: 0.35
+max_tokens: 3200
+prompt_file: ai/prompts/draf.system.txt
+rag:
+  top_k: 4
+  filter_status: validated
+steps:
+  - id: load_style_guide
+    type: style_guide_lookup
+    description: Ambil pedoman gaya bahasa bersama agar semua staf menghasilkan nada dan struktur kalimat yang seragam.
+  - id: retrieve_validated_rag
+    type: pgvector_hybrid_retrieval
+    embedding_alias: embedding-model
+    top_k: 4
+    description: Ambil potongan dokumen berstatus validated dari PostgreSQL pgvector + full-text Indonesia.
+  - id: llm_draft
+    type: llm_json
+    model_alias: draft-model
+    description: Susun 2 sampai 3 opsi draf sesuai platform, format, nada, pedoman gaya bersama, dan rujukan pustaka.
+  - id: validate_schema
+    type: zod_validation
+    schema: draftOutputSchema

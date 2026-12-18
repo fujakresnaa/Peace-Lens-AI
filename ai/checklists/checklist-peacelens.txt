@@ -1,0 +1,44 @@
+CHECKLIST KELAYAKAN COUNTER-NARRATIVE — PEACE LENS AI (CIREBON)
+=================================================================
+Prinsip Wajib:
+- AI hanya memberikan catatan awal per butir (termasuk kesesuaian dengan Pedoman Gaya Bahasa Bersama).
+- Centang lulus/tidak hanya boleh dilakukan oleh manusia (Editor/Reviewer).
+- Draf tidak dapat ditandai "Siap Terbit", diekspor sebagai final, atau dicatat publikasinya sebelum seluruh butir wajib di bawah dicentang manusia.
+
+1. AKURASI
+----------
+[AKR-01] Fakta, kutipan, ayat, dan hadis terverifikasi
+  Pastikan tidak ada fakta, angka, statistik, nama tokoh, ayat, atau hadis yang dikarang tanpa rujukan jelas.
+
+[AKR-02] Klaim tanpa sumber ditandai 'perlu diverifikasi'
+  Setiap klaim yang belum didukung pustaka konteks tervalidasi harus diberi penanda 'perlu diverifikasi' atau dihapus sebelum terbit.
+
+[AKR-03] Konteks lokal Cirebon akurat dan proporsional
+  Istilah lokal, referensi tradisi, atau konteks kejadian di Cirebon relevan dan tidak menyamaratakan komunitas.
+
+2. ETIKA & GAYA BAHASA BERSAMA
+------------------------------
+[ETK-01] Tidak menyerang, merendahkan, atau melabeli
+  Draf tidak menggunakan ejekan, label merendahkan, atau serangan pribadi terhadap individu maupun kelompok mana pun.
+
+[ETK-02] Tidak mengulang ujaran kebencian secara utuh
+  Narasi balasan tidak menyalin ulang kalimat kebencian/provokasi mentah secara utuh sehingga ikut menyebarkannya.
+
+[ETK-03] Nada tenang, berempati, dan sesuai pedoman gaya bersama
+  Pilihan kata seragam dengan Pedoman Gaya Bahasa Bersama LSM Cirebon (hangat, membumi, tidak menggurui, tidak memicu eskalasi).
+
+3. GEDSI (Kesetaraan Gender, Disabilitas, dan Inklusi Sosial)
+--------------------------------------------------------------
+[GDS-01] Bahasa inklusif gender dan kelompok rentan (GEDSI)
+  Tidak mengandung bias gender, stigma terhadap penyandang disabilitas, kelompok minoritas, atau kelompok rentan.
+
+[GDS-02] Berperspektif perlindungan korban
+  Melindungi martabat pihak terdampak dan tidak menyalahkan korban intoleransi atau ujaran kebencian.
+
+4. PRIVASI
+----------
+[PRV-01] Identitas pembuat unggahan bermasalah terhapus
+  Tidak mencantumkan nama akun, tautan profil, nomor telepon, email, NIK, atau tangkapan identitas pembuat unggahan asal.
+
+[PRV-02] Data pribadi warga dan relawan terlindungi
+  Tidak ada informasi sensitif atau data pribadi narasumber/relawan yang berisiko doxxing atau ancaman keamanan.

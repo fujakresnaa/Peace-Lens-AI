@@ -1,0 +1,117 @@
+services:
+  app-db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-peacelens}
+      POSTGRES_USER: ${POSTGRES_USER:-peacelens_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ganti-password-owner-db}
+      APP_DB_USER: ${APP_DB_USER:-peacelens_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-ganti-password-app-non-owner}
+    ports:
+      - "${APP_DB_PORT:-5432}:5432"
+    volumes:
+      - app_pg_data:/var/lib/postgresql/data
+      - ./scripts/init-app-db.sh:/docker-entrypoint-initdb.d/01-init-app-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-peacelens_owner} -d ${POSTGRES_DB:-peacelens}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - app_internal
+
+  litellm-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${LITELLM_REDIS_PASSWORD:-litellm-redis-secret}"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${LITELLM_REDIS_PASSWORD:-litellm-redis-secret}", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ai_gateway
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    restart: unless-stopped
+    depends_on:
+      litellm-redis:
+        condition: service_healthy
+    ports:
+      - "${LITELLM_PORT:-4000}:4000"
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-litellm-ganti-master-key}
+      LITELLM_REDIS_HOST: litellm-redis
+      LITELLM_REDIS_PORT: "6379"
+      LITELLM_REDIS_PASSWORD: ${LITELLM_REDIS_PASSWORD:-litellm-redis-secret}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      GEMINI_FLASH_MODEL: ${GEMINI_FLASH_MODEL:-gemini/gemini-2.5-flash}
+      GEMINI_FLASH_LITE_MODEL: ${GEMINI_FLASH_LITE_MODEL:-gemini/gemini-2.5-flash-lite}
+      GROQ_FALLBACK_MODEL: ${GROQ_FALLBACK_MODEL:-groq/openai/gpt-oss-120b}
+      GROQ_FAST_MODEL: ${GROQ_FAST_MODEL:-groq/openai/gpt-oss-20b}
+      GROQ_QWEN_MODEL: ${GROQ_QWEN_MODEL:-groq/qwen/qwen3.8-27b}
+      OPENROUTER_FALLBACK_MODEL: ${OPENROUTER_FALLBACK_MODEL:-openrouter/google/gemma-4-31b-it:free}
+      OPENROUTER_FAST_MODEL: ${OPENROUTER_FAST_MODEL:-openrouter/google/gemma-4-26b-a4b-it:free}
+      OPENROUTER_NVIDIA_MODEL: ${OPENROUTER_NVIDIA_MODEL:-openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free}
+      OPENROUTER_LIGHTNING_MODEL: ${OPENROUTER_LIGHTNING_MODEL:-openrouter/nvidia/nemotron-3.5-lightning:free}
+      OPENROUTER_GLM_MODEL: ${OPENROUTER_GLM_MODEL:-openrouter/z-ai/glm-5.3:free}
+      OPENROUTER_EMBEDDING_MODEL: ${OPENROUTER_EMBEDDING_MODEL:-openrouter/nvidia/nemotron-3.5-embed-1b:free}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini/gemini-embedding-001}
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://localhost:4000/health/liveliness\")'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ai_gateway
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      app-db:
+        condition: service_healthy
+      litellm:
+        condition: service_started
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-ganti-dengan-secret-minimal-32-karakter-acak}
+      DATABASE_URL: postgresql://${APP_DB_USER:-peacelens_app}:${APP_DB_PASSWORD:-ganti-password-app-non-owner}@app-db:5432/${POSTGRES_DB:-peacelens}
+      DATABASE_MIGRATION_URL: postgresql://${POSTGRES_USER:-peacelens_owner}:${POSTGRES_PASSWORD:-ganti-password-owner-db}@app-db:5432/${POSTGRES_DB:-peacelens}
+      CONTEXT_STORAGE_DIR: /var/lib/peacelens/context-docs
+      LITELLM_BASE_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-litellm-ganti-master-key}
+      LITELLM_CONFIG_PATH: /app/litellm/config.yaml
+      AI_REQUEST_TIMEOUT_MS: ${AI_REQUEST_TIMEOUT_MS:-45000}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - peacelens_context_docs:/var/lib/peacelens/context-docs
+      - ./litellm:/app/litellm
+    networks:
+      - app_internal
+      - ai_gateway
+
+volumes:
+  app_pg_data:
+  peacelens_context_docs:
+
+networks:
+  app_internal:
+    driver: bridge
+  ai_gateway:
+    driver: bridge
