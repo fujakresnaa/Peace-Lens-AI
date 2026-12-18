@@ -18,6 +18,10 @@ volumes/
 dify/volumes/
 uploads/
 
+# Agent skills & local tooling
+.agents/
+AGENTS.md
+
 # Logs & OS
 *.log
 .DS_Store

@@ -10,6 +10,7 @@ tsconfig.tsbuildinfo
 .git/
 .github/
 .agents/
+AGENTS.md
 
 # Secrets & local env (keep .env.example as template only)
 .env
