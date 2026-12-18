@@ -16,6 +16,7 @@ import {
   users,
 } from "@/db/schema";
 import { evaluateChecklistCompleteness } from "./checklist-guard";
+import { listAnalysisParameters } from "./analysis-params-service";
 import {
   AiGatewayError,
   type LiteLlmConfigOverrides,
@@ -28,6 +29,7 @@ import { redactPii } from "./pii-redactor";
 import { analysisOutputSchema, type AnalysisOutput } from "./schemas";
 import {
   runAnalysisWorkflow,
+  runAutoFixDraftWorkflow,
   runCheckWorkflow,
   runDraftWorkflow,
   type UiLanguage,
@@ -48,6 +50,44 @@ export class AppWorkflowError extends Error {
     this.statusCode = statusCode;
     this.errorCode = errorCode;
   }
+}
+
+async function resolveAssignableReviewerInTx(
+  tx: Pick<typeof db, "select">,
+  organizationId: string,
+  reviewerId: string,
+) {
+  const [reviewer] = await tx
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      isActive: users.isActive,
+      organizationId: users.organizationId,
+    })
+    .from(users)
+    .where(
+      and(
+        eq(users.id, reviewerId),
+        eq(users.organizationId, organizationId),
+        eq(users.isActive, true),
+      ),
+    )
+    .limit(1);
+
+  if (
+    !reviewer ||
+    (reviewer.role !== "reviewer" && reviewer.role !== "admin")
+  ) {
+    throw new AppWorkflowError(
+      "Peninjau yang dipilih tidak valid, nonaktif, atau bukan berperan Reviewer/Admin di LSM ini.",
+      400,
+      "INVALID_REVIEWER_ASSIGNEE",
+    );
+  }
+
+  return reviewer;
 }
 
 async function isCaseAlreadyPublished(
@@ -101,7 +141,12 @@ export async function listCasesForOrg(
     const userIds = Array.from(
       new Set(
         caseRows
-          .flatMap((c) => [c.createdBy, c.updatedBy, c.deletedBy])
+          .flatMap((c) => [
+            c.createdBy,
+            c.updatedBy,
+            c.deletedBy,
+            c.assignedReviewerId,
+          ])
           .filter((id): id is string => Boolean(id)),
       ),
     );
@@ -194,6 +239,10 @@ export async function listCasesForOrg(
         createdByName: userMap.get(c.createdBy) ?? "Staf LSM",
         updatedBy: effectiveUpdatedBy,
         updatedByName: userMap.get(effectiveUpdatedBy) ?? "Staf LSM",
+        assignedReviewerId: c.assignedReviewerId ?? null,
+        assignedReviewerName: c.assignedReviewerId
+          ? userMap.get(c.assignedReviewerId) ?? "Reviewer"
+          : null,
         deletedByName: c.deletedBy
           ? userMap.get(c.deletedBy) ?? "Staf LSM"
           : null,
@@ -278,9 +327,12 @@ export async function getCaseWorkspace(ctx: RlsContext, caseId: string) {
 
     const auditUserIds = Array.from(
       new Set(
-        [caseRow.createdBy, caseRow.updatedBy].filter((id): id is string =>
-          Boolean(id),
-        ),
+        [
+          caseRow.createdBy,
+          caseRow.updatedBy,
+          caseRow.assignedReviewerId,
+          caseRow.assignedReviewerBy,
+        ].filter((id): id is string => Boolean(id)),
       ),
     );
     const auditUserMap = new Map<string, string>();
@@ -291,6 +343,28 @@ export async function getCaseWorkspace(ctx: RlsContext, caseId: string) {
         .where(inArray(users.id, auditUserIds));
       for (const u of uRows) auditUserMap.set(u.id, u.name);
     }
+
+    const rawReviewers = await tx
+      .select({
+        id: users.id,
+        name: users.name,
+        email: users.email,
+        role: users.role,
+      })
+      .from(users)
+      .where(
+        and(
+          eq(users.organizationId, caseRow.organizationId),
+          eq(users.isActive, true),
+          inArray(users.role, ["reviewer", "admin"]),
+        ),
+      )
+      .orderBy(asc(users.name));
+
+    const assignableReviewers = [...rawReviewers].sort((a, b) => {
+      if (a.role === b.role) return a.name.localeCompare(b.name);
+      return a.role === "reviewer" ? -1 : 1;
+    });
     const effectiveUpdatedBy = caseRow.updatedBy ?? caseRow.createdBy;
 
     const analysisRows = await tx
@@ -377,12 +451,21 @@ export async function getCaseWorkspace(ctx: RlsContext, caseId: string) {
         createdByName: auditUserMap.get(caseRow.createdBy) ?? "Staf LSM",
         updatedBy: effectiveUpdatedBy,
         updatedByName: auditUserMap.get(effectiveUpdatedBy) ?? "Staf LSM",
+        assignedReviewerId: caseRow.assignedReviewerId ?? null,
+        assignedReviewerName: caseRow.assignedReviewerId
+          ? auditUserMap.get(caseRow.assignedReviewerId) ?? "Reviewer"
+          : null,
+        assignedReviewerAt: caseRow.assignedReviewerAt ?? null,
+        assignedReviewerByName: caseRow.assignedReviewerBy
+          ? auditUserMap.get(caseRow.assignedReviewerBy) ?? "Staf LSM"
+          : null,
         canDelete: canSoftDeleteCase({
           role: ctx.role,
           userId: ctx.userId ?? "",
           caseCreatedBy: caseRow.createdBy,
         }),
       },
+      assignableReviewers,
       analysis: analysisRows[0] ?? null,
       draft: latestDraft,
       draftVersions: versions,
@@ -395,9 +478,10 @@ export async function getCaseWorkspace(ctx: RlsContext, caseId: string) {
     };
   }).then(async (workspace) => {
     if (!workspace) return null;
-    const [effectiveStyle, routingRows] = await Promise.all([
+    const [effectiveStyle, routingRows, analysisParameters] = await Promise.all([
       getEffectiveStyleGuide(ctx),
       db.select().from(modelRoutingConfigs),
+      listAnalysisParameters({ activeOnly: true }),
     ]);
     const routeMap = new Map(routingRows.map((r) => [r.aliasName, r]));
     const pickRoute = (alias: string, defaultMax: number) => {
@@ -411,6 +495,7 @@ export async function getCaseWorkspace(ctx: RlsContext, caseId: string) {
 
     return {
       ...workspace,
+      analysisParameters,
       styleGuide: {
         name: effectiveStyle.name,
         voiceSummary: effectiveStyle.voiceSummary,
@@ -966,6 +1051,240 @@ export async function runAiChecklistNotes(
   }
 }
 
+export async function autoFixDraftFromChecklist(
+  ctx: RlsContext,
+  params: {
+    caseId: string;
+    draftVersionId: string;
+    templateIds?: string[];
+    recheckAfterFix?: boolean;
+    uiLanguage?: UiLanguage;
+    liteLlmOverrides?: LiteLlmConfigOverrides;
+  },
+) {
+  const workspace = await getCaseWorkspace(ctx, params.caseId);
+  if (!workspace) {
+    throw new AppWorkflowError("Kasus tidak ditemukan.", 404, "CASE_NOT_FOUND");
+  }
+
+  const version = workspace.draftVersions.find(
+    (v) => v.id === params.draftVersionId,
+  );
+  if (!version) {
+    throw new AppWorkflowError(
+      "Versi draf tidak ditemukan.",
+      404,
+      "VERSION_NOT_FOUND",
+    );
+  }
+
+  const resultsByTemplate = new Map(
+    workspace.checklistResults
+      .filter((r) => r.draftVersionId === version.id)
+      .map((r) => [r.templateId, r]),
+  );
+
+  const filterTemplateIds =
+    params.templateIds && params.templateIds.length > 0
+      ? new Set(params.templateIds)
+      : null;
+
+  const flaggedItems = workspace.checklistTemplates
+    .filter((tmpl) => {
+      if (filterTemplateIds && !filterTemplateIds.has(tmpl.id)) {
+        return false;
+      }
+      const res = resultsByTemplate.get(tmpl.id);
+      if (!res) return false;
+      if (filterTemplateIds) {
+        return Boolean(res.aiNote?.trim() || res.humanNote?.trim());
+      }
+      return (
+        res.aiStatusHint === "perlu_perhatian" ||
+        res.aiStatusHint === "perlu_verifikasi" ||
+        (Boolean(res.humanNote?.trim()) && !res.humanChecked)
+      );
+    })
+    .map((tmpl) => {
+      const res = resultsByTemplate.get(tmpl.id)!;
+      return {
+        code: tmpl.code,
+        category: tmpl.category,
+        title: tmpl.title,
+        description: tmpl.description,
+        aiStatusHint: res.aiStatusHint,
+        aiNote: res.aiNote,
+        humanNote: res.humanNote,
+      };
+    });
+
+  if (flaggedItems.length === 0) {
+    throw new AppWorkflowError(
+      "Tidak ada butir checklist bermasalah atau catatan perlu perbaikan pada versi draf ini.",
+      400,
+      "NO_CHECKLIST_ISSUES",
+    );
+  }
+
+  const analysisSummary = workspace.analysis
+    ? `${workspace.analysis.narrativeType} — sasaran: ${workspace.analysis.targetGroups.join(", ")}`
+    : workspace.caseItem.title;
+
+  try {
+    const { data, meta, workflowRunId, retrievedChunks } =
+      await runAutoFixDraftWorkflow(ctx, {
+        draftContent: version.content,
+        citations: version.citations,
+        platform: workspace.draft?.platform,
+        format: workspace.draft?.format,
+        tone: workspace.draft?.tone,
+        targetAudience: workspace.draft?.targetAudience,
+        analysisSummary,
+        flaggedItems,
+        userIdentifier: `${ctx.organizationId}:${ctx.userId}`,
+        uiLanguage: params.uiLanguage,
+        overrides: params.liteLlmOverrides,
+      });
+
+    const createdVersion = await withRlsContext(ctx, async (tx) => {
+      const existingVersions = await tx
+        .select({ versionNumber: draftVersions.versionNumber })
+        .from(draftVersions)
+        .where(eq(draftVersions.draftId, version.draftId))
+        .orderBy(desc(draftVersions.versionNumber));
+
+      const nextVersion = (existingVersions[0]?.versionNumber ?? 0) + 1;
+      const mergedCitationsMap = new Map<
+        string,
+        { title: string; source: string; excerpt?: string }
+      >();
+      for (const cit of version.citations) {
+        mergedCitationsMap.set(`${cit.title}::${cit.source}`, cit);
+      }
+      for (const chunk of retrievedChunks) {
+        const key = `${chunk.documentTitle}::${chunk.source}`;
+        if (!mergedCitationsMap.has(key)) {
+          mergedCitationsMap.set(key, {
+            title: chunk.documentTitle,
+            source: chunk.source,
+            excerpt: chunk.content.slice(0, 180),
+          });
+        }
+      }
+
+      const targetCodes =
+        data.addressed_codes.length > 0
+          ? data.addressed_codes
+          : flaggedItems.map((i) => i.code);
+      const codePreview =
+        targetCodes.length <= 3
+          ? targetCodes.join(", ")
+          : `${targetCodes.slice(0, 3).join(", ")} +${targetCodes.length - 3}`;
+
+      const [insertedVersion] = await tx
+        .insert(draftVersions)
+        .values({
+          draftId: version.draftId,
+          organizationId: ctx.organizationId,
+          versionNumber: nextVersion,
+          optionLabel:
+            params.uiLanguage === "en"
+              ? `AI Checklist Auto-Fix (${codePreview})`
+              : `Perbaikan AI Checklist (${codePreview})`,
+          content: data.fixed_content.trim(),
+          citations: Array.from(mergedCitationsMap.values()),
+          unverifiedClaims: data.unverified_claims,
+          origin: "ai",
+          createdBy: ctx.userId!,
+        })
+        .returning();
+
+      await tx
+        .update(cases)
+        .set({
+          selectedDraftVersionId: insertedVersion.id,
+          status: "checking",
+          updatedAt: new Date(),
+          updatedBy: ctx.userId ?? null,
+        })
+        .where(eq(cases.id, workspace.caseItem.id));
+
+      await tx.insert(modelUsageLogs).values({
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        caseId: workspace.caseItem.id,
+        workflowName: "draf",
+        aliasUsed: meta.modelAlias,
+        actualProviderModel: meta.actualProviderModel,
+        promptTokens: meta.promptTokens,
+        completionTokens: meta.completionTokens,
+        latencyMs: meta.elapsedMs,
+        status: meta.fallbackUsed ? "fallback_success" : "success",
+      });
+
+      await tx.insert(auditLogs).values({
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "draft_version.auto_fixed_from_checklist",
+        entityType: "draft_version",
+        entityId: insertedVersion.id,
+        metadata: {
+          caseId: workspace.caseItem.id,
+          sourceDraftVersionId: version.id,
+          targetCodes,
+          changeSummary: data.change_summary,
+          workflowRunId,
+        },
+      });
+
+      return insertedVersion;
+    });
+
+    let rechecked = false;
+    let recheckWarning: string | null = null;
+    let checklistResultsAfter: Awaited<ReturnType<typeof runAiChecklistNotes>> =
+      [];
+
+    if (params.recheckAfterFix !== false) {
+      try {
+        checklistResultsAfter = await runAiChecklistNotes(ctx, {
+          caseId: params.caseId,
+          draftVersionId: createdVersion.id,
+          uiLanguage: params.uiLanguage,
+          liteLlmOverrides: params.liteLlmOverrides,
+        });
+        rechecked = true;
+      } catch (recheckErr) {
+        recheckWarning =
+          recheckErr instanceof Error
+            ? recheckErr.message
+            : "Pemeriksaan ulang otomatis tertunda; silakan jalankan Cek AI secara manual.";
+      }
+    }
+
+    return {
+      version: createdVersion,
+      changeSummary: data.change_summary,
+      addressedCodes:
+        data.addressed_codes.length > 0
+          ? data.addressed_codes
+          : flaggedItems.map((i) => i.code),
+      rechecked,
+      recheckWarning,
+      checklistResults: checklistResultsAfter,
+    };
+  } catch (err) {
+    await recordWorkflowError(
+      ctx,
+      workspace.caseItem.id,
+      "draf",
+      "draft-model",
+      err,
+    );
+    throw err;
+  }
+}
+
 export async function toggleHumanChecklistItem(
   ctx: RlsContext,
   params: {
@@ -1075,9 +1394,81 @@ export async function markCaseReadyToPublish(
   });
 }
 
+export async function assignCaseReviewer(
+  ctx: RlsContext,
+  params: { caseId: string; reviewerId: string | null },
+) {
+  return withRlsContext(ctx, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(cases)
+      .where(and(eq(cases.id, params.caseId), isNull(cases.deletedAt)))
+      .limit(1);
+
+    if (!existing) {
+      throw new AppWorkflowError(
+        "Kasus tidak ditemukan.",
+        404,
+        "CASE_NOT_FOUND",
+      );
+    }
+
+    const assignedReviewer = params.reviewerId
+      ? await resolveAssignableReviewerInTx(
+          tx,
+          ctx.organizationId,
+          params.reviewerId,
+        )
+      : null;
+
+    const now = new Date();
+    const [updated] = await tx
+      .update(cases)
+      .set({
+        assignedReviewerId: assignedReviewer?.id ?? null,
+        assignedReviewerAt: assignedReviewer ? now : null,
+        assignedReviewerBy: assignedReviewer ? ctx.userId ?? null : null,
+        updatedAt: now,
+        updatedBy: ctx.userId ?? null,
+      })
+      .where(eq(cases.id, existing.id))
+      .returning();
+
+    await tx.insert(auditLogs).values({
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: assignedReviewer
+        ? "case.reviewer_assigned"
+        : "case.reviewer_unassigned",
+      entityType: "case",
+      entityId: updated.id,
+      metadata: {
+        assignedReviewerId: assignedReviewer?.id ?? null,
+        assignedReviewerName: assignedReviewer?.name ?? null,
+      },
+    });
+
+    return {
+      caseItem: updated,
+      assignedReviewer: assignedReviewer
+        ? {
+            id: assignedReviewer.id,
+            name: assignedReviewer.name,
+            email: assignedReviewer.email,
+            role: assignedReviewer.role,
+          }
+        : null,
+    };
+  });
+}
+
 export async function submitCaseForReview(
   ctx: RlsContext,
-  params: { caseId: string; draftVersionId: string },
+  params: {
+    caseId: string;
+    draftVersionId: string;
+    assignedReviewerId?: string | null;
+  },
 ) {
   return withRlsContext(ctx, async (tx) => {
     const [ver] = await tx
@@ -1098,12 +1489,31 @@ export async function submitCaseForReview(
       );
     }
 
+    const assignedReviewer =
+      params.assignedReviewerId === undefined
+        ? undefined
+        : params.assignedReviewerId
+          ? await resolveAssignableReviewerInTx(
+              tx,
+              ctx.organizationId,
+              params.assignedReviewerId,
+            )
+          : null;
+
+    const now = new Date();
     const [updated] = await tx
       .update(cases)
       .set({
         selectedDraftVersionId: ver.id,
         status: "in_review",
-        updatedAt: new Date(),
+        ...(assignedReviewer !== undefined
+          ? {
+              assignedReviewerId: assignedReviewer?.id ?? null,
+              assignedReviewerAt: assignedReviewer ? now : null,
+              assignedReviewerBy: assignedReviewer ? ctx.userId ?? null : null,
+            }
+          : {}),
+        updatedAt: now,
         updatedBy: ctx.userId ?? null,
       })
       .where(eq(cases.id, params.caseId))
@@ -1115,7 +1525,13 @@ export async function submitCaseForReview(
       action: "case.submitted_for_review",
       entityType: "case",
       entityId: updated.id,
-      metadata: { draftVersionId: ver.id },
+      metadata: {
+        draftVersionId: ver.id,
+        assignedReviewerId:
+          assignedReviewer !== undefined
+            ? assignedReviewer?.id ?? null
+            : updated.assignedReviewerId ?? null,
+      },
     });
 
     return updated;

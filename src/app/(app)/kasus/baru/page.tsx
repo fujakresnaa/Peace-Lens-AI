@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/session";
 
 export default async function NewCaseRedirectPage() {
-  await requireSession(["admin", "editor", "reviewer"]);
+  await requirePageSession(["admin", "editor", "reviewer"]);
   redirect("/?new=1");
 }

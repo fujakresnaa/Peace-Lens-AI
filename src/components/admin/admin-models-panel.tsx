@@ -71,6 +71,8 @@ interface AdminModelsOverviewProps {
     providerQuotas: ProviderQuotaInfo[];
     recentLogs: UsageLogRow[];
     litellmHealth: { reachable: boolean; statusText: string };
+    configSource?: string;
+    configWarning?: string | null;
   };
 }
 
@@ -344,6 +346,15 @@ export function AdminModelsPanel({ initialData }: AdminModelsOverviewProps) {
           </Button>
         </div>
       </div>
+
+      {data.configWarning ? (
+        <div
+          role="status"
+          className="rounded-[8px] border border-[var(--warning)] bg-[var(--warning-tint)] px-4 py-3 text-xs text-[var(--warning)]"
+        >
+          {data.configWarning}
+        </div>
+      ) : null}
 
       {liveModels && liveModels.length > 0 ? (
         <div className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-card)] px-4 py-3 text-xs">
@@ -897,13 +908,16 @@ export function AdminModelsPanel({ initialData }: AdminModelsOverviewProps) {
               { key: "01-analisis.yml", label: "01-analisis.yml" },
               { key: "02-draf.yml", label: "02-draf.yml" },
               { key: "03-cek.yml", label: "03-cek.yml" },
+              { key: "04-autofix.yml", label: "04-autofix.yml" },
               { key: "analisis.system.txt", label: "analisis.system.txt" },
               { key: "draf.system.txt", label: "draf.system.txt" },
               { key: "cek.system.txt", label: "cek.system.txt" },
+              { key: "autofix.system.txt", label: "autofix.system.txt" },
               { key: "checklist-peacelens.txt", label: "checklist-peacelens.txt" },
               { key: "default-checklist.json", label: "default-checklist.json" },
               { key: "default-style.json", label: "default-style.json" },
               { key: "system-core-rules.json", label: "system-core-rules.json" },
+              { key: "analysis-parameters.json", label: "analysis-parameters.json" },
               { key: "litellm-config.yaml", label: "litellm/config.yaml" },
             ].map((item) => (
               <a

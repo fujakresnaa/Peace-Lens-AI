@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import { CaseWorkspace } from "@/components/cases/case-workspace";
 import { getCaseWorkspace } from "@/lib/case-service";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/session";
 
 export default async function CaseDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const session = await requireSession(["admin", "editor", "reviewer"]);
+  const session = await requirePageSession(["admin", "editor", "reviewer"]);
   const { id } = await params;
 
   const workspace = await getCaseWorkspace(

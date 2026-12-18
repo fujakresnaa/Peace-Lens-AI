@@ -206,6 +206,8 @@ async function main() {
           sortOrder: item.sortOrder,
           isRequired: item.isRequired,
           isActive: true,
+          createdBy: "usr_admin_bersinergi",
+          updatedBy: "usr_admin_bersinergi",
         })
         .onConflictDoUpdate({
           target: schema.checklistTemplates.code,
@@ -216,6 +218,7 @@ async function main() {
             sortOrder: item.sortOrder,
             isRequired: item.isRequired,
             isActive: true,
+            updatedBy: "usr_admin_bersinergi",
           },
         });
     }
@@ -254,6 +257,7 @@ async function main() {
         preferredPhrases: defaultStyle.preferredPhrases,
         sampleExamples: defaultStyle.sampleExamples,
         isActive: true,
+        createdBy: "usr_admin_bersinergi",
         updatedBy: "usr_admin_bersinergi",
       });
       console.log("[seed] Pedoman gaya bahasa bersama dibuat.");
@@ -289,9 +293,48 @@ async function main() {
           ruleEn: item.ruleEn,
           sortOrder: item.sortOrder,
           isActive: item.isActive,
+          createdBy: "usr_admin_bersinergi",
           updatedBy: "usr_admin_bersinergi",
         })
         .onConflictDoNothing({ target: schema.systemCoreRules.code });
+    }
+
+    // 4c. Seed Parameter Analisis Kasus dari ai/style-guide/analysis-parameters.json
+    const analysisParamsPath = path.join(
+      process.cwd(),
+      "ai",
+      "style-guide",
+      "analysis-parameters.json",
+    );
+    const seedAnalysisParams = JSON.parse(
+      await readFile(analysisParamsPath, "utf8"),
+    ) as Array<{
+      parameterGroup: string;
+      code: string;
+      labelId: string;
+      labelEn: string;
+      criteriaId: string;
+      criteriaEn: string;
+      badgeTone: string;
+      sortOrder: number;
+      isSystemEnum: boolean;
+      isActive: boolean;
+    }>;
+
+    for (const param of seedAnalysisParams) {
+      await db
+        .insert(schema.analysisParameterConfigs)
+        .values({
+          ...param,
+          createdBy: "usr_admin_bersinergi",
+          updatedBy: "usr_admin_bersinergi",
+        })
+        .onConflictDoNothing({
+          target: [
+            schema.analysisParameterConfigs.parameterGroup,
+            schema.analysisParameterConfigs.code,
+          ],
+        });
     }
 
     // 5. Seed konfigurasi awal routing model (tanpa hardcode di kode aplikasi)

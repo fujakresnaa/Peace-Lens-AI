@@ -14,11 +14,14 @@ tar -czf "${ARCHIVE_PATH}" \
   ai/workflows/01-analisis.yml \
   ai/workflows/02-draf.yml \
   ai/workflows/03-cek.yml \
+  ai/workflows/04-autofix.yml \
   ai/prompts/analisis.system.txt \
   ai/prompts/draf.system.txt \
   ai/prompts/cek.system.txt \
+  ai/prompts/autofix.system.txt \
   ai/style-guide/default-style.json \
   ai/style-guide/system-core-rules.json \
+  ai/style-guide/analysis-parameters.json \
   ai/checklists/default-checklist.json \
   ai/checklists/checklist-peacelens.txt \
   litellm/config.yaml

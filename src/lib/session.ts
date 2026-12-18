@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { organizations, users } from "@/db/schema";
 import { auth } from "./auth";
@@ -80,6 +81,23 @@ export async function requireSession(
     throw new ForbiddenError(
       `Peran '${session.role}' tidak diizinkan mengakses tindakan ini.`,
     );
+  }
+  return session;
+}
+
+/**
+ * Guard sesi khusus Server Component halaman App Router agar pengunjung yang belum login
+ * langsung di-redirect ke /login tanpa melempar error 401 di RSC render paralel.
+ */
+export async function requirePageSession(
+  allowedRoles?: AppRole[],
+): Promise<AppSession> {
+  const session = await getCurrentSession();
+  if (!session) {
+    redirect("/login");
+  }
+  if (allowedRoles && !allowedRoles.includes(session.role)) {
+    redirect("/");
   }
   return session;
 }

@@ -17,9 +17,14 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
+  UserCheck,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  resolveAnalysisParameterDisplay,
+  type AnalysisParameterItem,
+} from "@/lib/analysis-params-shared";
 import type { AppRole } from "@/lib/session";
 import {
   CaseWorkspace,
@@ -32,7 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatWibDate } from "@/lib/utils";
 
 export interface CaseInboxItem {
   id: string;
@@ -50,6 +55,8 @@ export interface CaseInboxItem {
   updatedBy: string | null;
   updatedByName: string;
   updatedAt: string | Date;
+  assignedReviewerId?: string | null;
+  assignedReviewerName?: string | null;
   deletedAt: string | Date | null;
   deletedByName: string | null;
   canDelete: boolean;
@@ -147,17 +154,19 @@ function getMiniStages(
 export function CasesInbox({
   items,
   deletedItems = [],
+  analysisParameters,
   organizationName,
   userRole,
   openNewOnLoad = false,
 }: {
   items: CaseInboxItem[];
   deletedItems?: CaseInboxItem[];
+  analysisParameters?: AnalysisParameterItem[];
   organizationName: string;
   userRole: AppRole;
   openNewOnLoad?: boolean;
 }) {
-  const { locale, t, intlTag } = useI18n();
+  const { locale, t } = useI18n();
   const showDeletedTab = userRole === "admin" || userRole === "editor";
 
   const [caseItems, setCaseItems] = useState<CaseInboxItem[]>(items);
@@ -176,6 +185,7 @@ export function CasesInbox({
     "all" | "complete" | "incomplete"
   >("all");
   const [creatorFilter, setCreatorFilter] = useState("all");
+  const [reviewerFilter, setReviewerFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("updated_desc");
@@ -252,6 +262,19 @@ export function CasesInbox({
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [caseItems, archivedItems]);
 
+  const reviewerOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of [...caseItems, ...archivedItems]) {
+      if (item.assignedReviewerId && !map.has(item.assignedReviewerId)) {
+        map.set(
+          item.assignedReviewerId,
+          item.assignedReviewerName || item.assignedReviewerId,
+        );
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [caseItems, archivedItems]);
+
   const activeFilterChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; onClear: () => void }> = [];
     if (platformFilter !== "all") {
@@ -280,7 +303,14 @@ export function CasesInbox({
         label: `${locale === "en" ? "Risk" : "Risiko"}: ${
           riskFilter === "none"
             ? t.inbox.pendingAnalysisShort
-            : t.statuses.risk[riskFilter] ?? riskFilter
+            : resolveAnalysisParameterDisplay(
+                analysisParameters,
+                "risk_level",
+                riskFilter,
+                locale,
+                t.statuses.risk[riskFilter] ?? riskFilter,
+                RISK_TONE[riskFilter] ?? "positive",
+              ).label
         }`,
         onClear: () => {
           setRiskFilter("all");
@@ -335,6 +365,23 @@ export function CasesInbox({
         },
       });
     }
+    if (reviewerFilter !== "all") {
+      const name =
+        reviewerFilter === "unassigned"
+          ? locale === "en"
+            ? "Unassigned"
+            : "Belum ditugaskan"
+          : reviewerOptions.find((r) => r.id === reviewerFilter)?.name ??
+            reviewerFilter;
+      chips.push({
+        key: "reviewer",
+        label: `Reviewer: ${name}`,
+        onClear: () => {
+          setReviewerFilter("all");
+          setCurrentPage(1);
+        },
+      });
+    }
     if (dateFrom) {
       chips.push({
         key: "dateFrom",
@@ -363,9 +410,12 @@ export function CasesInbox({
     nveFilter,
     checklistFilter,
     creatorFilter,
+    reviewerFilter,
     dateFrom,
     dateTo,
     creatorOptions,
+    reviewerOptions,
+    analysisParameters,
     locale,
     t,
   ]);
@@ -378,6 +428,7 @@ export function CasesInbox({
     setNveFilter("all");
     setChecklistFilter("all");
     setCreatorFilter("all");
+    setReviewerFilter("all");
     setDateFrom("");
     setDateTo("");
     setSortBy("updated_desc");
@@ -421,6 +472,16 @@ export function CasesInbox({
       if (creatorFilter !== "all" && item.createdBy !== creatorFilter) {
         return false;
       }
+      if (reviewerFilter === "unassigned" && item.assignedReviewerId) {
+        return false;
+      }
+      if (
+        reviewerFilter !== "all" &&
+        reviewerFilter !== "unassigned" &&
+        item.assignedReviewerId !== reviewerFilter
+      ) {
+        return false;
+      }
 
       const itemTime = new Date(item.updatedAt).getTime();
       if (fromTime !== null && itemTime < fromTime) return false;
@@ -432,7 +493,8 @@ export function CasesInbox({
         item.redactedText.toLowerCase().includes(q) ||
         item.sourcePlatform.toLowerCase().includes(q) ||
         item.createdByName.toLowerCase().includes(q) ||
-        item.updatedByName.toLowerCase().includes(q)
+        item.updatedByName.toLowerCase().includes(q) ||
+        (item.assignedReviewerName ?? "").toLowerCase().includes(q)
       );
     });
 
@@ -445,7 +507,7 @@ export function CasesInbox({
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       }
       if (sortBy === "title_asc") {
-        return a.title.localeCompare(b.title, intlTag);
+        return a.title.localeCompare(b.title);
       }
       if (sortBy === "risk_desc") {
         const ra = a.riskLevel ? RISK_WEIGHT[a.riskLevel] ?? 0 : 0;
@@ -466,11 +528,11 @@ export function CasesInbox({
     nveFilter,
     checklistFilter,
     creatorFilter,
+    reviewerFilter,
     dateFrom,
     dateTo,
     query,
     sortBy,
-    intlTag,
   ]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -645,10 +707,7 @@ export function CasesInbox({
   }
 
   const formatShortDate = (value: string | Date) =>
-    new Intl.DateTimeFormat(intlTag, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
+    formatWibDate(value, locale, { includeTime: true });
 
   return (
     <div className="space-y-5">
@@ -959,10 +1018,21 @@ export function CasesInbox({
                 >
                   <option value="all">{t.common.filterAll}</option>
                   <option value="none">{t.inbox.pendingAnalysisShort}</option>
-                  <option value="rendah">{t.statuses.risk.rendah}</option>
-                  <option value="sedang">{t.statuses.risk.sedang}</option>
-                  <option value="tinggi">{t.statuses.risk.tinggi}</option>
-                  <option value="ekstrem">{t.statuses.risk.ekstrem}</option>
+                  {(["rendah", "sedang", "tinggi", "ekstrem"] as const).map(
+                    (code) => (
+                      <option key={code} value={code}>
+                        {
+                          resolveAnalysisParameterDisplay(
+                            analysisParameters,
+                            "risk_level",
+                            code,
+                            locale,
+                            t.statuses.risk[code] ?? code,
+                          ).label
+                        }
+                      </option>
+                    ),
+                  )}
                 </select>
               </div>
 
@@ -1040,6 +1110,34 @@ export function CasesInbox({
                   {creatorOptions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="filter-reviewer"
+                  className="block text-[11px] font-medium text-[var(--text-muted)]"
+                >
+                  Reviewer
+                </label>
+                <select
+                  id="filter-reviewer"
+                  value={reviewerFilter}
+                  onChange={(e) => {
+                    setReviewerFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="ui-select"
+                >
+                  <option value="all">{t.common.filterAll}</option>
+                  <option value="unassigned">
+                    {locale === "en" ? "Unassigned" : "Belum ditugaskan"}
+                  </option>
+                  {reviewerOptions.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
                     </option>
                   ))}
                 </select>
@@ -1328,7 +1426,7 @@ export function CasesInbox({
                               );
                             })}
                           </div>
-                          <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {isDeletedTab ? (
                               <Badge tone="danger">
                                 {locale === "en" ? "Deleted" : "Dihapus"}
@@ -1336,6 +1434,14 @@ export function CasesInbox({
                             ) : (
                               <Badge tone={style.tone}>{statusLabel}</Badge>
                             )}
+                            {item.assignedReviewerName ? (
+                              <Badge tone="accent" className="text-[11px]">
+                                <UserCheck size={11} strokeWidth={1.75} aria-hidden="true" />
+                                <span className="truncate max-w-[140px]">
+                                  {item.assignedReviewerName}
+                                </span>
+                              </Badge>
+                            ) : null}
                           </div>
                         </div>
                       </td>
@@ -1346,12 +1452,22 @@ export function CasesInbox({
                           <div className="flex flex-wrap items-center gap-1">
                             {item.riskLevel ? (
                               <>
-                                <Badge
-                                  tone={RISK_TONE[item.riskLevel] ?? "neutral"}
-                                >
-                                  {t.statuses.risk[item.riskLevel] ??
-                                    item.riskLevel}
-                                </Badge>
+                                {(() => {
+                                  const riskMeta = resolveAnalysisParameterDisplay(
+                                    analysisParameters,
+                                    "risk_level",
+                                    item.riskLevel,
+                                    locale,
+                                    t.statuses.risk[item.riskLevel] ??
+                                      item.riskLevel,
+                                    RISK_TONE[item.riskLevel] ?? "positive",
+                                  );
+                                  return (
+                                    <Badge tone={riskMeta.tone}>
+                                      {riskMeta.label}
+                                    </Badge>
+                                  );
+                                })()}
                                 {item.nveIndication ? (
                                   <Badge tone="danger">
                                     {t.inbox.nveShortBadge}

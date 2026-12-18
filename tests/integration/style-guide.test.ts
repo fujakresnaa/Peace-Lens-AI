@@ -4,6 +4,14 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, withRlsContext } from "@/db";
 import { checklistTemplates, organizations, styleGuides, users } from "@/db/schema";
+import { listAiStandardsAuditLogs } from "@/lib/ai-standards-audit";
+import {
+  AnalysisParameterError,
+  createAnalysisParameter,
+  deleteAnalysisParameter,
+  listAnalysisParameters,
+  updateAnalysisParameter,
+} from "@/lib/analysis-params-service";
 import { ForbiddenError } from "@/lib/session";
 import {
   ChecklistTemplateError,
@@ -25,13 +33,14 @@ import {
   listSystemCoreRules,
   updateSystemCoreRule,
 } from "@/lib/system-rules-service";
-import { runCheckWorkflow } from "@/lib/workflow-engine";
+import { runAnalysisWorkflow, runCheckWorkflow } from "@/lib/workflow-engine";
 
 const hasDb = Boolean(process.env.DATABASE_URL);
 
 describe.skipIf(!hasDb)("Pedoman Gaya Bahasa Bersama (Style Guide + RLS + Pemeriksa ETK-03)", () => {
   let mockLiteLlmServer: http.Server;
   let mockBaseUrl: string;
+  let lastAnalysisSystemPrompt = "";
   let orgPelitaId: string;
   let orgSuaraId: string;
   let editorPelitaId: string;
@@ -67,28 +76,74 @@ describe.skipIf(!hasDb)("Pedoman Gaya Bahasa Bersama (Style Guide + RLS + Pemeri
         res.end();
         return;
       }
-      res.setHeader("Content-Type", "application/json");
-      res.end(
-        JSON.stringify({
-          id: "chatcmpl_style_cek_01",
-          model: "groq/openai/gpt-oss-120b",
-          usage: { prompt_tokens: 100, completion_tokens: 120, total_tokens: 220 },
-          choices: [
-            {
-              message: {
-                role: "assistant",
-                content: JSON.stringify({
-                  items: templates.map((t) => ({
-                    code: t.code,
-                    ai_status_hint: "lulus_saran",
-                    ai_note: `Catatan model untuk ${t.code}.`,
-                  })),
-                }),
+      const chunks: Buffer[] = [];
+      req.on("data", (chunk: Buffer) => chunks.push(chunk));
+      req.on("end", () => {
+        const bodyRaw = Buffer.concat(chunks).toString("utf8");
+        const parsed = bodyRaw
+          ? (JSON.parse(bodyRaw) as {
+              model?: string;
+              messages?: Array<{ role: string; content: string }>;
+            })
+          : {};
+        res.setHeader("Content-Type", "application/json");
+        if (parsed.model === "analysis-model") {
+          lastAnalysisSystemPrompt =
+            parsed.messages?.find((m) => m.role === "system")?.content ?? "";
+          res.end(
+            JSON.stringify({
+              id: "chatcmpl_style_analysis_01",
+              model: "groq/openai/gpt-oss-120b",
+              usage: {
+                prompt_tokens: 140,
+                completion_tokens: 90,
+                total_tokens: 230,
               },
-            },
-          ],
-        }),
-      );
+              choices: [
+                {
+                  message: {
+                    role: "assistant",
+                    content: JSON.stringify({
+                      narrative_type: "Misinformasi perayaan warga",
+                      target_groups: ["Warga lokal Cirebon"],
+                      manipulation_techniques: ["Generalisasi"],
+                      risk_level: "sedang",
+                      nve_indication: false,
+                      nve_notes: "Tidak ada ajakan kekerasan.",
+                      should_respond: "pantau",
+                      recommendation_reason:
+                        "Perlu pantauan dan edukasi ringan dari tim media.",
+                    }),
+                  },
+                },
+              ],
+            }),
+          );
+          return;
+        }
+
+        res.end(
+          JSON.stringify({
+            id: "chatcmpl_style_cek_01",
+            model: "groq/openai/gpt-oss-120b",
+            usage: { prompt_tokens: 100, completion_tokens: 120, total_tokens: 220 },
+            choices: [
+              {
+                message: {
+                  role: "assistant",
+                  content: JSON.stringify({
+                    items: templates.map((t) => ({
+                      code: t.code,
+                      ai_status_hint: "lulus_saran",
+                      ai_note: `Catatan model untuk ${t.code}.`,
+                    })),
+                  }),
+                },
+              },
+            ],
+          }),
+        );
+      });
     });
 
     await new Promise<void>((resolve) => {
@@ -389,8 +444,130 @@ describe.skipIf(!hasDb)("Pedoman Gaya Bahasa Bersama (Style Guide + RLS + Pemeri
       });
       expect(updated.rule.isActive).toBe(false);
       expect(updated.rule.ruleId).toContain("terbarui");
+      expect(updated.rule.updatedByName).toBe(admin.name);
     } finally {
       await deleteSystemCoreRule(adminCtx, created.rule.id, {
+        syncFiles: false,
+      });
+    }
+  });
+
+  it("mengelola parameter analisa kasus, menyuntikkan ke prompt analisis AI, dan mencatat log audit creator/updater standar AI", async () => {
+    const [bersinergi] = await db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.slug, "bersinergi-koordinator"))
+      .limit(1);
+    const [admin] = await db
+      .select()
+      .from(users)
+      .where(eq(users.role, "admin"))
+      .limit(1);
+
+    const adminCtx = {
+      organizationId: bersinergi.id,
+      userId: admin.id,
+      role: "admin" as const,
+    };
+    const editorCtx = {
+      organizationId: orgPelitaId,
+      userId: editorPelitaId,
+      role: "editor" as const,
+    };
+
+    await expect(
+      createAnalysisParameter(editorCtx, {
+        parameterGroup: "narrative_category",
+        code: "NAR-99",
+        labelId: "Ilegal",
+        criteriaId: "Editor tidak boleh menambah parameter global.",
+        syncFiles: false,
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+
+    const initialParams = await listAnalysisParameters();
+    expect(initialParams.length).toBeGreaterThanOrEqual(15);
+    const coreRiskParam = initialParams.find(
+      (p) => p.parameterGroup === "risk_level" && p.code === "sedang",
+    );
+    expect(coreRiskParam).toBeDefined();
+
+    await expect(
+      deleteAnalysisParameter(adminCtx, coreRiskParam!.id, { syncFiles: false }),
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      errorCode: "SYSTEM_ENUM_LOCKED",
+    } satisfies Partial<AnalysisParameterError>);
+
+    const createdParam = await createAnalysisParameter(adminCtx, {
+      parameterGroup: "narrative_category",
+      code: "NAR-99",
+      labelId: "Klaim Bantuan Palsu",
+      labelEn: "Fake Aid Claim",
+      criteriaId: "Narasi hoaks bantuan sosial berbasis sentimen kelompok.",
+      criteriaEn: "Fake social aid claims exploiting group sentiment.",
+      badgeTone: "warning",
+      sortOrder: 99,
+      isActive: true,
+      syncFiles: false,
+    });
+
+    try {
+      expect(createdParam.parameter.createdBy).toBe(admin.id);
+      expect(createdParam.parameter.createdByName).toBe(admin.name);
+      expect(createdParam.parameter.createdAt).toBeTruthy();
+
+      const updatedParam = await updateAnalysisParameter(
+        adminCtx,
+        createdParam.parameter.id,
+        {
+          labelId: "Klaim Bansos Menyesatkan",
+          badgeTone: "danger",
+          syncFiles: false,
+        },
+      );
+      expect(updatedParam.parameter.labelId).toBe("Klaim Bansos Menyesatkan");
+      expect(updatedParam.parameter.updatedByName).toBe(admin.name);
+
+      await runAnalysisWorkflow({
+        redactedText: "Katanya bantuan warga desa dialihkan untuk kelompok tertentu saja.",
+        sourcePlatform: "facebook",
+        userIdentifier: `${bersinergi.id}:${admin.id}`,
+        overrides: {
+          baseUrl: mockBaseUrl,
+          masterKey: "test-mock-key",
+        },
+      });
+
+      expect(lastAnalysisSystemPrompt).toContain(
+        "KETENTUAN PARAMETER ANALISIS KASUS",
+      );
+      expect(lastAnalysisSystemPrompt).toContain("[NAR-99] Klaim Bansos Menyesatkan");
+
+      const auditRows = await listAiStandardsAuditLogs(editorCtx, 60);
+      expect(
+        auditRows.some(
+          (row) =>
+            row.entityType === "analysis_parameter" &&
+            row.action === "analysis_parameter.created" &&
+            row.metadata.code === "NAR-99",
+        ),
+      ).toBe(true);
+      expect(
+        auditRows.some(
+          (row) =>
+            row.entityType === "analysis_parameter" &&
+            row.action === "analysis_parameter.updated" &&
+            row.actorName === admin.name,
+        ),
+      ).toBe(true);
+
+      const settings = await getStyleGuideSettings(adminCtx);
+      expect(settings.globalGuide?.updatedAt).toBeTruthy();
+      const templates = await listChecklistTemplates(adminCtx);
+      expect(templates.length).toBeGreaterThan(0);
+    } finally {
+      await deleteAnalysisParameter(adminCtx, createdParam.parameter.id, {
         syncFiles: false,
       });
     }

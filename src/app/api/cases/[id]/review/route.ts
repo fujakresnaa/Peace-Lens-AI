@@ -1,13 +1,22 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { submitCaseForReview, submitCaseReview } from "@/lib/case-service";
+import {
+  assignCaseReviewer,
+  submitCaseForReview,
+  submitCaseReview,
+} from "@/lib/case-service";
 import { handleApiError } from "@/lib/http-error";
 import { requireSession } from "@/lib/session";
 
 const reviewRequestSchema = z.discriminatedUnion("action", [
   z.object({
+    action: z.literal("assign_reviewer"),
+    reviewerId: z.string().min(1).nullable(),
+  }),
+  z.object({
     action: z.literal("submit_for_review"),
     draftVersionId: z.string().uuid(),
+    assignedReviewerId: z.string().min(1).nullable().optional(),
   }),
   z.object({
     action: z.literal("decide"),
@@ -32,10 +41,19 @@ export async function POST(
       role: session.role,
     };
 
+    if (body.action === "assign_reviewer") {
+      const assigned = await assignCaseReviewer(ctx, {
+        caseId: id,
+        reviewerId: body.reviewerId,
+      });
+      return NextResponse.json(assigned);
+    }
+
     if (body.action === "submit_for_review") {
       const updatedCase = await submitCaseForReview(ctx, {
         caseId: id,
         draftVersionId: body.draftVersionId,
+        assignedReviewerId: body.assignedReviewerId,
       });
       return NextResponse.json({ caseItem: updatedCase });
     }

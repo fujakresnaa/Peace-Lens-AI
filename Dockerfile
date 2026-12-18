@@ -36,6 +36,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/drizzle ./drizzle
 COPY --from=builder --chown=nextjs:nodejs /app/ai ./ai
 COPY --from=builder --chown=nextjs:nodejs /app/litellm ./litellm
+COPY --from=builder --chown=nextjs:nodejs /app/litellm ./litellm-default
 COPY --from=builder --chown=nextjs:nodejs /app/.next/migrate.cjs ./migrate.cjs
 COPY --from=builder --chown=nextjs:nodejs /app/.next/seed.cjs ./seed.cjs
 COPY --from=builder --chown=nextjs:nodejs --chmod=0755 /app/scripts/docker-entrypoint.sh ./docker-entrypoint.sh

@@ -1,9 +1,9 @@
 import { MelDashboardPanel } from "@/components/mel/mel-dashboard-panel";
 import { getMelDashboardData } from "@/lib/mel-service";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/session";
 
 export default async function MelPage() {
-  const session = await requireSession(["admin", "editor", "reviewer"]);
+  const session = await requirePageSession(["admin", "editor", "reviewer"]);
   const data = await getMelDashboardData({
     organizationId: session.organizationId,
     userId: session.userId,

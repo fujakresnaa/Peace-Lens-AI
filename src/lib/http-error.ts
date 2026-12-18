@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
+import { AnalysisParameterError } from "./analysis-params-service";
 import { AppWorkflowError } from "./case-service";
 import { ChecklistTemplateError } from "./checklist-service";
 import { ContextDocumentError } from "./context-service";
@@ -17,6 +18,7 @@ export function handleApiError(err: unknown) {
   }
   if (
     err instanceof AiGatewayError ||
+    err instanceof AnalysisParameterError ||
     err instanceof AppWorkflowError ||
     err instanceof ChecklistTemplateError ||
     err instanceof ContextDocumentError ||

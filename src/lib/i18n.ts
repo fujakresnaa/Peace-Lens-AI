@@ -375,6 +375,10 @@ export interface UiDictionary {
       aiRunCompleteIssuesPrefix: string;
       aiRunCompleteClear: string;
       asideFlagNoticePrefix: string;
+      autoFixAllBtn: string;
+      autoFixingBtn: string;
+      autoFixItemBtn: string;
+      autoFixDonePrefix: string;
       noteModalTitlePrefix: string;
       noteModalLabel: string;
       noteModalPlaceholder: string;
@@ -383,6 +387,15 @@ export interface UiDictionary {
     tabReview: {
       reviewHeading: string;
       reviewDesc: string;
+      assigneeLabel: string;
+      assigneePlaceholder: string;
+      assigneeSaveBtn: string;
+      assigneeSavingBtn: string;
+      assigneeSavedPrefix: string;
+      assigneeClearedMsg: string;
+      assigneeNotSet: string;
+      assigneeEmptyHint: string;
+      assignedBadgePrefix: string;
       noDraftForReview: string;
       submitForReviewBtn: string;
       addReviewBtn: string;
@@ -489,6 +502,8 @@ export interface UiDictionary {
       forbidden: string;
       equivalents: string;
       coreRules: string;
+      analysisParams: string;
+      auditLog: string;
     };
     overview: {
       toneTitle: string;
@@ -1097,6 +1112,10 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
         aiRunCompleteClear:
           "Pemeriksaan AI selesai — seluruh butir dinilai sesuai (saran AI). Silakan verifikasi manual.",
         asideFlagNoticePrefix: "Penanda AI:",
+        autoFixAllBtn: "Auto-Fix AI semua catatan",
+        autoFixingBtn: "Menyusun perbaikan draf...",
+        autoFixItemBtn: "Auto-Fix butir ini",
+        autoFixDonePrefix: "Draf diperbaiki ke versi baru",
         noteModalTitlePrefix: "Catatan manusia:",
         noteModalLabel: "Catatan verifikasi",
         noteModalPlaceholder: "Tuliskan hasil verifikasi atau perbaikan yang perlu dilakukan...",
@@ -1146,6 +1165,15 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
       tabReview: {
         reviewHeading: "Tinjauan koordinator & narasumber",
         reviewDesc: "Reviewer memeriksa kesesuaian pesan, lalu memberi komentar, menyetujui, atau mengembalikan draf ke editor.",
+        assigneeLabel: "Tugaskan user reviewer",
+        assigneePlaceholder: "Belum ditugaskan (opsional)",
+        assigneeSaveBtn: "Simpan penugasan",
+        assigneeSavingBtn: "Menyimpan...",
+        assigneeSavedPrefix: "Reviewer ditugaskan ke",
+        assigneeClearedMsg: "Penugasan reviewer dikosongkan.",
+        assigneeNotSet: "Belum ditugaskan",
+        assigneeEmptyHint: "Belum ada user aktif berperan Reviewer/Admin di LSM ini. Tambahkan akun Reviewer di menu Kelola Pengguna.",
+        assignedBadgePrefix: "Reviewer:",
         noDraftForReview: "Susun atau pilih satu versi draf terlebih dahulu sebelum masuk tahap tinjauan.",
         submitForReviewBtn: "Ajukan tinjauan",
         addReviewBtn: "Tulis tinjauan reviewer",
@@ -1258,6 +1286,8 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
         forbidden: "Frasa Terlarang",
         equivalents: "Padanan Kata Empatik",
         coreRules: "Aturan Sistem Inti AI",
+        analysisParams: "Parameter Analisis Kasus",
+        auditLog: "Riwayat Perubahan (Log)",
       },
       overview: {
         toneTitle: "Nada & Sikap Penulisan",
@@ -1891,6 +1921,10 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
         aiRunCompleteClear:
           "AI review complete — all reviewed items look compliant (AI hint). Proceed with manual sign-off.",
         asideFlagNoticePrefix: "AI flags:",
+        autoFixAllBtn: "AI Auto-Fix all flagged",
+        autoFixingBtn: "Fixing draft from checklist...",
+        autoFixItemBtn: "Auto-Fix this item",
+        autoFixDonePrefix: "Draft updated to new version",
         noteModalTitlePrefix: "Human verification note:",
         noteModalLabel: "Verification note",
         noteModalPlaceholder: "Enter verification details or required revisions...",
@@ -1940,6 +1974,15 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
       tabReview: {
         reviewHeading: "Coordinator / reviewer feedback",
         reviewDesc: "Reviewers evaluate tone consistency, leave comments, approve, or send drafts back for revision.",
+        assigneeLabel: "Assign reviewer user",
+        assigneePlaceholder: "Unassigned (optional)",
+        assigneeSaveBtn: "Save assignee",
+        assigneeSavingBtn: "Saving...",
+        assigneeSavedPrefix: "Reviewer assigned to",
+        assigneeClearedMsg: "Reviewer assignment cleared.",
+        assigneeNotSet: "Unassigned",
+        assigneeEmptyHint: "No active Reviewer/Admin users found in this NGO yet. Create one under Manage Users.",
+        assignedBadgePrefix: "Reviewer:",
         noDraftForReview: "Generate or select a draft version first before starting review.",
         submitForReviewBtn: "Submit for review",
         addReviewBtn: "Add reviewer decision",
@@ -2052,6 +2095,8 @@ export const UI_COPY: Record<Locale, UiDictionary> = {
         forbidden: "Forbidden Phrases",
         equivalents: "Empathetic Word Equivalents",
         coreRules: "Core AI System Rules",
+        analysisParams: "Case Analysis Parameters",
+        auditLog: "Change History (Log)",
       },
       overview: {
         toneTitle: "Editorial Tone & Stance",

@@ -1,9 +1,9 @@
 import { ContextLibraryPanel } from "@/components/context/context-library-panel";
 import { listContextDocuments } from "@/lib/context-service";
-import { requireSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/session";
 
 export default async function ContextLibraryPage() {
-  const session = await requireSession(["admin", "editor", "reviewer"]);
+  const session = await requirePageSession(["admin", "editor", "reviewer"]);
   const ctx = {
     organizationId: session.organizationId,
     userId: session.userId,

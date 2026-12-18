@@ -1,0 +1,28 @@
+version: "1.0"
+id: autofix
+name: Peace Lens AI - 04 Auto-Fix Draf dari Feedback Checklist
+description: Alur perbaikan draf berbantuan AI berdasarkan butir checklist yang berstatus perlu_perhatian atau perlu_verifikasi, menggunakan Pedoman Gaya Bersama dan Pustaka Tervalidasi.
+model_alias: draft-model
+embedding_alias: embedding-model
+temperature: 0.2
+max_tokens: 3200
+prompt_file: ai/prompts/autofix.system.txt
+rag:
+  top_k: 4
+  filter_status: validated
+steps:
+  - id: load_style_guide
+    type: style_guide_lookup
+    description: Muat pedoman gaya bahasa bersama dan frasa terlarang untuk memastikan hasil revisi mematuhi ETK-03.
+  - id: retrieve_validated_rag
+    type: pgvector_hybrid_retrieval
+    embedding_alias: embedding-model
+    top_k: 4
+    description: Ambil rujukan tervalidasi bila draf membutuhkan fakta resmi agar tidak mengarang sumber.
+  - id: llm_autofix
+    type: llm_json
+    model_alias: draft-model
+    description: Susun versi draf baru yang memperbaiki seluruh catatan ketidaksesuaian checklist.
+  - id: validate_schema
+    type: zod_validation
+    schema: autoFixDraftOutputSchema

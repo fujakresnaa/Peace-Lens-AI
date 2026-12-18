@@ -3,6 +3,7 @@ import path from "node:path";
 import { and, asc, eq } from "drizzle-orm";
 import { withRlsContext, type RlsContext } from "@/db";
 import { auditLogs, checklistResults, checklistTemplates } from "@/db/schema";
+import { resolveUserNamesMap } from "./ai-standards-audit";
 import { ForbiddenError } from "./session";
 
 export class ChecklistTemplateError extends Error {
@@ -27,6 +28,12 @@ export interface ChecklistTemplateItem {
   sortOrder: number;
   isRequired: boolean;
   isActive: boolean;
+  createdBy?: string | null;
+  createdByName?: string;
+  createdAt?: string | Date;
+  updatedBy?: string | null;
+  updatedByName?: string;
+  updatedAt?: string | Date;
 }
 
 const CODE_REGEX = /^[A-Z]{2,5}-\d{2,3}$/;
@@ -94,6 +101,21 @@ async function syncChecklistExportFiles(
   }
 }
 
+async function enrichChecklistRows(
+  executor: Parameters<typeof resolveUserNamesMap>[0],
+  rows: Array<typeof checklistTemplates.$inferSelect>,
+): Promise<ChecklistTemplateItem[]> {
+  const userMap = await resolveUserNamesMap(
+    executor,
+    rows.flatMap((row) => [row.createdBy, row.updatedBy]),
+  );
+  return rows.map((row) => ({
+    ...row,
+    createdByName: row.createdBy ? userMap.get(row.createdBy) : undefined,
+    updatedByName: row.updatedBy ? userMap.get(row.updatedBy) : undefined,
+  }));
+}
+
 export async function listChecklistTemplates(
   ctx: RlsContext,
   options?: { activeOnly?: boolean },
@@ -112,7 +134,7 @@ export async function listChecklistTemplates(
           .orderBy(asc(checklistTemplates.sortOrder), asc(checklistTemplates.code))
       : await query;
 
-    return rows;
+    return enrichChecklistRows(tx, rows);
   });
 }
 
@@ -189,6 +211,8 @@ export async function createChecklistTemplate(
         sortOrder: Math.max(0, Math.floor(nextOrder)),
         isRequired: input.isRequired ?? true,
         isActive: input.isActive ?? true,
+        createdBy: ctx.userId ?? null,
+        updatedBy: ctx.userId ?? null,
       })
       .returning();
 
@@ -200,17 +224,19 @@ export async function createChecklistTemplate(
       entityId: inserted.id,
       metadata: {
         code: inserted.code,
+        title: inserted.title,
         category: inserted.category,
         isRequired: inserted.isRequired,
       },
     });
 
+    const [enrichedInserted] = await enrichChecklistRows(tx, [inserted]);
     const refreshed = await tx
       .select()
       .from(checklistTemplates)
       .orderBy(asc(checklistTemplates.sortOrder), asc(checklistTemplates.code));
 
-    return { created: inserted, allItems: refreshed };
+    return { created: enrichedInserted, allItems: refreshed };
   });
 
   const syncedFiles =
@@ -330,6 +356,8 @@ export async function updateChecklistTemplate(
             : existing.sortOrder,
         isRequired: nextRequired,
         isActive: nextActive,
+        updatedBy: ctx.userId ?? null,
+        updatedAt: new Date(),
       })
       .where(eq(checklistTemplates.id, templateId))
       .returning();
@@ -342,18 +370,20 @@ export async function updateChecklistTemplate(
       entityId: saved.id,
       metadata: {
         code: saved.code,
+        title: saved.title,
         category: saved.category,
         isRequired: saved.isRequired,
         isActive: saved.isActive,
       },
     });
 
+    const [enrichedSaved] = await enrichChecklistRows(tx, [saved]);
     const refreshed = await tx
       .select()
       .from(checklistTemplates)
       .orderBy(asc(checklistTemplates.sortOrder), asc(checklistTemplates.code));
 
-    return { updated: saved, allItems: refreshed };
+    return { updated: enrichedSaved, allItems: refreshed };
   });
 
   const syncedFiles =
@@ -431,7 +461,11 @@ export async function deleteChecklistTemplate(
       action: "checklist_template.deleted",
       entityType: "checklist_template",
       entityId: existing.id,
-      metadata: { code: existing.code },
+      metadata: {
+        code: existing.code,
+        title: existing.title,
+        category: existing.category,
+      },
     });
 
     return tx

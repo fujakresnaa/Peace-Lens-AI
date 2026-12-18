@@ -49,6 +49,133 @@ export function getLiteLlmConfigPath(): string {
   );
 }
 
+const DEFAULT_LITELLM_FALLBACK_DOC: LiteLlmConfigDoc = {
+  model_list: [
+    {
+      model_name: "analysis-model",
+      litellm_params: {
+        model: "os.environ/GROQ_FALLBACK_MODEL",
+        api_key: "os.environ/GROQ_API_KEY",
+      },
+    },
+    {
+      model_name: "draft-model",
+      litellm_params: {
+        model: "os.environ/GROQ_FALLBACK_MODEL",
+        api_key: "os.environ/GROQ_API_KEY",
+      },
+    },
+    {
+      model_name: "check-model",
+      litellm_params: {
+        model: "os.environ/GROQ_QWEN_MODEL",
+        api_key: "os.environ/GROQ_API_KEY",
+      },
+    },
+    {
+      model_name: "fallback-groq-oss",
+      litellm_params: {
+        model: "os.environ/GROQ_FALLBACK_MODEL",
+        api_key: "os.environ/GROQ_API_KEY",
+        rpm: 30,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "fallback-groq-20b",
+      litellm_params: {
+        model: "os.environ/GROQ_FAST_MODEL",
+        api_key: "os.environ/GROQ_API_KEY",
+        rpm: 30,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "fallback-groq-qwen",
+      litellm_params: {
+        model: "os.environ/GROQ_QWEN_MODEL",
+        api_key: "os.environ/GROQ_API_KEY",
+        rpm: 30,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "fallback-openrouter-nvidia",
+      litellm_params: {
+        model: "os.environ/OPENROUTER_NVIDIA_MODEL",
+        api_key: "os.environ/OPENROUTER_API_KEY",
+        rpm: 20,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "fallback-openrouter-lightning",
+      litellm_params: {
+        model: "os.environ/OPENROUTER_LIGHTNING_MODEL",
+        api_key: "os.environ/OPENROUTER_API_KEY",
+        rpm: 20,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "fallback-openrouter-glm",
+      litellm_params: {
+        model: "os.environ/OPENROUTER_GLM_MODEL",
+        api_key: "os.environ/OPENROUTER_API_KEY",
+        rpm: 20,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "fallback-openrouter-gemma",
+      litellm_params: {
+        model: "os.environ/OPENROUTER_FALLBACK_MODEL",
+        api_key: "os.environ/OPENROUTER_API_KEY",
+        rpm: 15,
+        max_parallel_requests: 3,
+      },
+    },
+    {
+      model_name: "fallback-openrouter-gemma-fast",
+      litellm_params: {
+        model: "os.environ/OPENROUTER_FAST_MODEL",
+        api_key: "os.environ/OPENROUTER_API_KEY",
+        rpm: 20,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "primary-gemini-flash",
+      litellm_params: {
+        model: "os.environ/GEMINI_FLASH_MODEL",
+        api_key: "os.environ/GEMINI_API_KEY",
+        rpm: 10,
+        max_parallel_requests: 4,
+      },
+    },
+    {
+      model_name: "primary-gemini-flash-lite",
+      litellm_params: {
+        model: "os.environ/GEMINI_FLASH_LITE_MODEL",
+        api_key: "os.environ/GEMINI_API_KEY",
+        rpm: 15,
+        max_parallel_requests: 5,
+      },
+    },
+    {
+      model_name: "embedding-model",
+      litellm_params: {
+        model: "os.environ/OPENROUTER_EMBEDDING_MODEL",
+        api_key: "os.environ/OPENROUTER_API_KEY",
+      },
+    },
+  ],
+  router_settings: {
+    routing_strategy: "least-busy",
+    fallbacks: [],
+  },
+};
+
 export async function readLiteLlmConfig(
   configPath = getLiteLlmConfigPath(),
 ): Promise<LiteLlmConfigDoc> {
@@ -62,6 +189,45 @@ export async function readLiteLlmConfig(
     );
   }
   return parsed;
+}
+
+export async function readLiteLlmConfigSafe(
+  preferredPath = getLiteLlmConfigPath(),
+): Promise<{
+  doc: LiteLlmConfigDoc;
+  configSource: string;
+  configWarning: string | null;
+}> {
+  const candidates = Array.from(
+    new Set([
+      preferredPath,
+      path.join(process.cwd(), "litellm", "config.yaml"),
+      path.join(process.cwd(), "litellm-default", "config.yaml"),
+    ]),
+  );
+
+  let lastError = "";
+  for (const candidatePath of candidates) {
+    try {
+      const doc = await readLiteLlmConfig(candidatePath);
+      const isPrimary = candidatePath === preferredPath;
+      return {
+        doc,
+        configSource: candidatePath,
+        configWarning: isPrimary
+          ? null
+          : `Berkas '${preferredPath}' tidak terbaca (${lastError || "tidak ditemukan"}); menggunakan cadangan '${candidatePath}'.`,
+      };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  return {
+    doc: structuredClone(DEFAULT_LITELLM_FALLBACK_DOC),
+    configSource: "builtin-fallback",
+    configWarning: `Berkas konfigurasi LiteLLM ('${preferredPath}') tidak dapat dibaca (${lastError || "ENOENT"}). Menampilkan daftar model bawaan; pastikan folder './litellm/config.yaml' tersedia dan terbaca oleh container.`,
+  };
 }
 
 export function extractAvailableCandidateModels(
@@ -202,12 +368,21 @@ export async function getLiteLlmLiveModels(): Promise<{
 }
 
 export async function getAdminModelOverview(ctx: RlsContext) {
-  const doc = await readLiteLlmConfig();
+  const { doc, configSource, configWarning } = await readLiteLlmConfigSafe();
   const candidates = extractAvailableCandidateModels(doc);
-  const routes = await db
+  const routesRaw = await db
     .select()
     .from(modelRoutingConfigs)
     .orderBy(asc(modelRoutingConfigs.aliasName));
+
+  const routes = routesRaw.map((r) => ({
+    ...r,
+    fallbackOrder: Array.isArray(r.fallbackOrder) ? r.fallbackOrder : [],
+    updatedAt:
+      r.updatedAt instanceof Date
+        ? r.updatedAt.toISOString()
+        : String(r.updatedAt ?? ""),
+  }));
 
   const logs = await withRlsContext(ctx, async (tx) => {
     return tx
@@ -248,8 +423,16 @@ export async function getAdminModelOverview(ctx: RlsContext) {
     summary,
     perModelUsage,
     providerQuotas,
-    recentLogs: logs.slice(0, 20),
+    recentLogs: logs.slice(0, 20).map((l) => ({
+      ...l,
+      createdAt:
+        l.createdAt instanceof Date
+          ? l.createdAt.toISOString()
+          : String(l.createdAt ?? ""),
+    })),
     litellmHealth: health,
+    configSource,
+    configWarning,
   };
 }
 
@@ -462,7 +645,7 @@ export async function fetchProviderQuotas(): Promise<ProviderQuotaInfo[]> {
         signal: AbortSignal.timeout(3500),
       });
       if (res.ok) {
-        const payload = (await res.json().catch(() => ({}))) as {
+        const payload = (await res.json().catch(() => null)) as {
           data?: {
             is_free_tier?: boolean;
             usage?: number;
@@ -473,8 +656,8 @@ export async function fetchProviderQuotas(): Promise<ProviderQuotaInfo[]> {
               remaining?: number;
             };
           };
-        };
-        const d = payload.data;
+        } | null;
+        const d = payload?.data;
         const daily = d?.free_model_daily_requests;
         results.push({
           provider: "OpenRouter",
@@ -718,7 +901,7 @@ export async function probeAllConfiguredModels(): Promise<{
   providerQuotas: ProviderQuotaInfo[];
   modelProbes: Record<string, LiveModelProbeResult>;
 }> {
-  const doc = await readLiteLlmConfig();
+  const { doc } = await readLiteLlmConfigSafe();
   const usageRows = computePerModelUsage(doc, []);
   const [litellm, providerQuotas, probeList] = await Promise.all([
     getLiteLlmLiveModels(),
@@ -751,7 +934,7 @@ export async function updateModelRouteConfig(
   },
 ) {
   const configPath = input.configPath || getLiteLlmConfigPath();
-  const doc = await readLiteLlmConfig(configPath);
+  const { doc } = await readLiteLlmConfigSafe(configPath);
   const candidates = extractAvailableCandidateModels(doc);
   const validNames = new Set(candidates.map((c) => c.name));
 

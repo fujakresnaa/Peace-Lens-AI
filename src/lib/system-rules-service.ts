@@ -3,6 +3,7 @@ import path from "node:path";
 import { asc, eq } from "drizzle-orm";
 import { db, withRlsContext, type RlsContext } from "@/db";
 import { auditLogs, systemCoreRules } from "@/db/schema";
+import { resolveUserNamesMap } from "./ai-standards-audit";
 import { ForbiddenError } from "./session";
 
 export class SystemCoreRuleError extends Error {
@@ -25,7 +26,26 @@ export interface SystemCoreRuleItem {
   ruleEn: string;
   sortOrder: number;
   isActive: boolean;
+  createdBy?: string | null;
+  createdByName?: string;
+  createdAt?: string | Date;
+  updatedBy?: string | null;
+  updatedByName?: string;
   updatedAt?: string | Date;
+}
+
+async function enrichSystemRuleRows(
+  rows: Array<typeof systemCoreRules.$inferSelect>,
+): Promise<SystemCoreRuleItem[]> {
+  const userMap = await resolveUserNamesMap(
+    db,
+    rows.flatMap((row) => [row.createdBy, row.updatedBy]),
+  );
+  return rows.map((row) => ({
+    ...row,
+    createdByName: row.createdBy ? userMap.get(row.createdBy) : undefined,
+    updatedByName: row.updatedBy ? userMap.get(row.updatedBy) : undefined,
+  }));
 }
 
 const RULE_CODE_REGEX = /^[A-Z]{2,5}-\d{2,3}$/;
@@ -110,7 +130,7 @@ export async function listSystemCoreRules(options?: {
           .orderBy(asc(systemCoreRules.sortOrder), asc(systemCoreRules.code));
 
     if (rows.length > 0) {
-      return rows;
+      return enrichSystemRuleRows(rows);
     }
   } catch {
     // Fallback ke file konfigurasi repo bila database belum siap (mis. unit test terisolasi)
@@ -203,6 +223,7 @@ export async function createSystemCoreRule(
       ruleEn,
       sortOrder: Math.max(0, Math.floor(nextOrder)),
       isActive: input.isActive ?? true,
+      createdBy: ctx.userId ?? null,
       updatedBy: ctx.userId ?? null,
     })
     .returning();
@@ -214,15 +235,20 @@ export async function createSystemCoreRule(
       action: "system_core_rule.created",
       entityType: "system_core_rule",
       entityId: created.id,
-      metadata: { code: created.code, isActive: created.isActive },
+      metadata: {
+        code: created.code,
+        domainId: created.domainId,
+        isActive: created.isActive,
+      },
     });
   });
 
+  const [enrichedCreated] = await enrichSystemRuleRows([created]);
   const allRules = await listSystemCoreRules();
   const syncedFiles =
     input.syncFiles === false ? false : await syncCoreRulesJsonFile(allRules);
 
-  return { rule: created, syncedFiles };
+  return { rule: enrichedCreated, syncedFiles };
 }
 
 export async function updateSystemCoreRule(
@@ -325,15 +351,20 @@ export async function updateSystemCoreRule(
       action: "system_core_rule.updated",
       entityType: "system_core_rule",
       entityId: updated.id,
-      metadata: { code: updated.code, isActive: updated.isActive },
+      metadata: {
+        code: updated.code,
+        domainId: updated.domainId,
+        isActive: updated.isActive,
+      },
     });
   });
 
+  const [enrichedUpdated] = await enrichSystemRuleRows([updated]);
   const allRules = await listSystemCoreRules();
   const syncedFiles =
     input.syncFiles === false ? false : await syncCoreRulesJsonFile(allRules);
 
-  return { rule: updated, syncedFiles };
+  return { rule: enrichedUpdated, syncedFiles };
 }
 
 export async function deleteSystemCoreRule(
@@ -381,7 +412,7 @@ export async function deleteSystemCoreRule(
       action: "system_core_rule.deleted",
       entityType: "system_core_rule",
       entityId: existing.id,
-      metadata: { code: existing.code },
+      metadata: { code: existing.code, domainId: existing.domainId },
     });
   });
 

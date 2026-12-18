@@ -4,6 +4,7 @@ import {
   applyRoutingToLiteLlmConfig,
   extractAvailableCandidateModels,
   readLiteLlmConfig,
+  readLiteLlmConfigSafe,
 } from "@/lib/model-routing";
 
 describe("LiteLLM config dynamic routing", () => {
@@ -48,5 +49,12 @@ describe("LiteLLM config dynamic routing", () => {
       { "draft-model": ["fallback-openrouter-gemma", "fallback-groq-oss"] },
       { "check-model": ["fallback-groq-oss"] },
     ]);
+  });
+
+  it("melakukan fallback aman tanpa melempar error ketika path konfigurasi LiteLLM tidak ditemukan", async () => {
+    const res = await readLiteLlmConfigSafe("/path/tidak-ada/config.yaml");
+    expect(res.doc.model_list.length).toBeGreaterThan(0);
+    expect(res.configWarning).toBeTruthy();
+    expect(extractAvailableCandidateModels(res.doc).length).toBeGreaterThan(0);
   });
 });

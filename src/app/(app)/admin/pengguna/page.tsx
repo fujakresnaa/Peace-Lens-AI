@@ -1,14 +1,11 @@
 import { asc, eq } from "drizzle-orm";
-import { redirect } from "next/navigation";
 import { AdminUsersPanel } from "@/components/admin/admin-users-panel";
 import { db } from "@/db";
 import { organizations, users } from "@/db/schema";
-import { getCurrentSession } from "@/lib/session";
+import { requirePageSession } from "@/lib/session";
 
 export default async function AdminUsersPage() {
-  const session = await getCurrentSession();
-  if (!session) redirect("/login");
-  if (session.role !== "admin") redirect("/");
+  await requirePageSession(["admin"]);
 
   const orgList = await db
     .select({ id: organizations.id, name: organizations.name, slug: organizations.slug })

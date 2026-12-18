@@ -13,6 +13,7 @@ import {
   users,
 } from "@/db/schema";
 import {
+  assignCaseReviewer,
   createRedactedCase,
   exportFinalDraftText,
   getCaseWorkspace,
@@ -190,12 +191,33 @@ describe.skipIf(!hasDb)("Tinjauan Reviewer (UC-05), Publikasi Manual (UC-06), & 
         .where(eq(cases.id, created.id));
     });
 
-    // 2. Editor mengajukan tinjauan; editor ditolak jika mencoba menyetujui sendiri
+    // 2. Tugaskan user reviewer, lalu ajukan tinjauan; editor ditolak jika ditugaskan sebagai reviewer atau menyetujui sendiri
+    await expect(
+      assignCaseReviewer(editorCtx, {
+        caseId: created.id,
+        reviewerId: editorPelitaId,
+      }),
+    ).rejects.toMatchObject({ errorCode: "INVALID_REVIEWER_ASSIGNEE" });
+
+    const assignedRes = await assignCaseReviewer(editorCtx, {
+      caseId: created.id,
+      reviewerId: reviewerPelitaId,
+    });
+    expect(assignedRes.assignedReviewer?.id).toBe(reviewerPelitaId);
+
     const submitted = await submitCaseForReview(editorCtx, {
       caseId: created.id,
       draftVersionId,
+      assignedReviewerId: reviewerPelitaId,
     });
     expect(submitted.status).toBe("in_review");
+    expect(submitted.assignedReviewerId).toBe(reviewerPelitaId);
+
+    const wsWithAssignee = await getCaseWorkspace(editorCtx, created.id);
+    expect(wsWithAssignee?.caseItem.assignedReviewerId).toBe(reviewerPelitaId);
+    expect(
+      wsWithAssignee?.assignableReviewers?.some((u) => u.id === reviewerPelitaId),
+    ).toBe(true);
 
     await expect(
       submitCaseReview(editorCtx, {
@@ -259,6 +281,8 @@ describe.skipIf(!hasDb)("Tinjauan Reviewer (UC-05), Publikasi Manual (UC-06), & 
 
     const inboxRows = await listCasesForOrg(editorCtx);
     const inboxMatch = inboxRows.find((r) => r.id === created.id);
+    expect(inboxMatch?.assignedReviewerId).toBe(reviewerPelitaId);
+    expect(inboxMatch?.assignedReviewerName).toContain("Reviewer Pelita");
     expect(inboxMatch?.riskLevel).toBe("sedang");
     expect(inboxMatch?.checklistTotal).toBeGreaterThan(0);
     expect(inboxMatch?.checklistDone).toBe(inboxMatch?.checklistTotal);

@@ -27,8 +27,14 @@ import {
   Send,
   ShieldCheck,
   Trash2,
+  UserCheck,
+  Wand2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  resolveAnalysisParameterDisplay,
+  type AnalysisParameterItem,
+} from "@/lib/analysis-params-shared";
 import { buildDraftSuggestion } from "@/lib/draft-suggestion";
 import { UI_COPY } from "@/lib/i18n";
 import type { LinkMetadataResult } from "@/lib/link-metadata";
@@ -40,7 +46,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatInteger, formatWibDate } from "@/lib/utils";
 
 export type CaseWorkflowStep = "analisis" | "draf" | "cek" | "tinjauan";
 type TabStep = CaseWorkflowStep;
@@ -60,8 +66,18 @@ export interface CaseWorkspaceData {
     updatedBy?: string | null;
     updatedByName?: string;
     updatedAt?: string | Date;
+    assignedReviewerId?: string | null;
+    assignedReviewerName?: string | null;
+    assignedReviewerAt?: string | Date | null;
+    assignedReviewerByName?: string | null;
     canDelete?: boolean;
   };
+  assignableReviewers?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: AppRole;
+  }>;
   analysis: {
     id: string;
     narrativeType: string;
@@ -148,6 +164,7 @@ export interface CaseWorkspaceData {
     voiceSummary?: string;
     hasOrgOverride: boolean;
   };
+  analysisParameters?: AnalysisParameterItem[];
   workflowConfigs?: {
     analisis: {
       isEnabled: boolean;
@@ -228,8 +245,86 @@ export function CaseWorkspace({
   onCaseDeleted?: () => void | Promise<void>;
 }) {
   const router = useRouter();
-  const { locale, intlTag, t } = useI18n();
+  const { locale, t } = useI18n();
   const [data, setData] = useState<CaseWorkspaceData>(initialData);
+
+  const analysisParams = useMemo(
+    () => data.analysisParameters ?? [],
+    [data.analysisParameters],
+  );
+  const riskOptions = useMemo(
+    () =>
+      (["rendah", "sedang", "tinggi", "ekstrem"] as const).map((code) => ({
+        code,
+        ...resolveAnalysisParameterDisplay(
+          analysisParams,
+          "risk_level",
+          code,
+          locale,
+          t.statuses.risk[code] ?? code,
+          RISK_TONE[code] ?? "neutral",
+        ),
+      })),
+    [analysisParams, locale, t],
+  );
+  const respondOptions = useMemo(
+    () =>
+      (["perlu", "pantau", "abaikan"] as const).map((code) => ({
+        code,
+        ...resolveAnalysisParameterDisplay(
+          analysisParams,
+          "response_status",
+          code,
+          locale,
+          t.statuses.recommendation[code] ?? code,
+          "accent",
+        ),
+      })),
+    [analysisParams, locale, t],
+  );
+  const narrativePresets = useMemo(
+    () =>
+      analysisParams.filter(
+        (p) => p.parameterGroup === "narrative_category" && p.isActive,
+      ),
+    [analysisParams],
+  );
+  const techniquePresets = useMemo(
+    () =>
+      analysisParams.filter(
+        (p) => p.parameterGroup === "manipulation_technique" && p.isActive,
+      ),
+    [analysisParams],
+  );
+  const currentRiskMeta = useMemo(
+    () =>
+      data.analysis
+        ? resolveAnalysisParameterDisplay(
+            analysisParams,
+            "risk_level",
+            data.analysis.riskLevel,
+            locale,
+            t.statuses.risk[data.analysis.riskLevel] ?? data.analysis.riskLevel,
+            RISK_TONE[data.analysis.riskLevel] ?? "neutral",
+          )
+        : null,
+    [analysisParams, data.analysis, locale, t],
+  );
+  const currentRespondMeta = useMemo(
+    () =>
+      data.analysis
+        ? resolveAnalysisParameterDisplay(
+            analysisParams,
+            "response_status",
+            data.analysis.shouldRespond,
+            locale,
+            t.statuses.recommendation[data.analysis.shouldRespond] ??
+              data.analysis.shouldRespond,
+            "accent",
+          )
+        : null,
+    [analysisParams, data.analysis, locale, t],
+  );
   const [activeStep, setActiveStep] = useState<TabStep>(() => {
     if (initialStep) return initialStep;
     if (!initialData.analysis) return "analisis";
@@ -273,6 +368,9 @@ export function CaseWorkspace({
   );
   const [checkFilterFlaggedOnly, setCheckFilterFlaggedOnly] = useState(false);
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [assigneeSelection, setAssigneeSelection] = useState(
+    initialData.caseItem.assignedReviewerId ?? "",
+  );
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
@@ -558,6 +656,7 @@ export function CaseWorkspace({
       setFormatInput(null);
       setToneInput(null);
     }
+    setAssigneeSelection(fresh.caseItem.assignedReviewerId ?? "");
 
     const nextActive =
       fresh.draftVersions.find((v) => v.id === fresh.activeVersionId) ??
@@ -773,6 +872,51 @@ export function CaseWorkspace({
     }
   }
 
+  async function handleAutoFixChecklist(templateIds?: string[]) {
+    if (!activeVersion) return;
+    setErrorBanner(null);
+    setStatusBanner(t.workspace.tabCheck.autoFixingBtn);
+    setBusyAction(
+      templateIds && templateIds.length === 1 ? "autofix_item" : "autofix_all",
+    );
+
+    try {
+      const res = await fetch(`/api/cases/${data.caseItem.id}/check/autofix`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          draftVersionId: activeVersion.id,
+          templateIds,
+          recheckAfterFix: true,
+          uiLanguage: locale,
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        setErrorBanner(payload.error || t.common.unknownError);
+        setStatusBanner(null);
+        return;
+      }
+
+      setCheckFilterFlaggedOnly(false);
+      await refreshWorkspace();
+      const codesText = Array.isArray(payload.addressedCodes)
+        ? payload.addressedCodes.join(", ")
+        : "";
+      const warnSuffix = payload.recheckWarning
+        ? ` (${payload.recheckWarning})`
+        : "";
+      setStatusBanner(
+        `${t.workspace.tabCheck.autoFixDonePrefix} v${payload.version?.versionNumber ?? "?"}${codesText ? ` [${codesText}]` : ""}: ${payload.changeSummary || ""}${warnSuffix}`,
+      );
+    } catch {
+      setErrorBanner(t.common.networkError);
+      setStatusBanner(null);
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleToggleHumanCheck(
     templateId: string,
     nextChecked: boolean,
@@ -872,6 +1016,36 @@ export function CaseWorkspace({
     }
   }
 
+  async function handleAssignReviewer(nextReviewerId: string | null) {
+    setErrorBanner(null);
+    setBusyAction("assign_reviewer");
+    try {
+      const res = await fetch(`/api/cases/${data.caseItem.id}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "assign_reviewer",
+          reviewerId: nextReviewerId || null,
+        }),
+      });
+      const payload = await res.json();
+      if (!res.ok) {
+        setErrorBanner(payload.error || t.common.unknownError);
+        return;
+      }
+      await refreshWorkspace();
+      setStatusBanner(
+        payload.assignedReviewer?.name
+          ? `${t.workspace.tabReview.assigneeSavedPrefix} ${payload.assignedReviewer.name}`
+          : t.workspace.tabReview.assigneeClearedMsg,
+      );
+    } catch {
+      setErrorBanner(t.common.networkError);
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   async function handleSubmitForReview() {
     if (!activeVersion) return;
     setErrorBanner(null);
@@ -883,6 +1057,9 @@ export function CaseWorkspace({
         body: JSON.stringify({
           action: "submit_for_review",
           draftVersionId: activeVersion.id,
+          ...(assigneeSelection
+            ? { assignedReviewerId: assigneeSelection }
+            : {}),
         }),
       });
       const payload = await res.json();
@@ -999,7 +1176,7 @@ export function CaseWorkspace({
       stepNum: "01",
       label: t.workspace.step1,
       hint: data.analysis
-        ? `${t.statuses.risk[data.analysis.riskLevel] ?? data.analysis.riskLevel}${
+        ? `${currentRiskMeta?.label ?? t.statuses.risk[data.analysis.riskLevel] ?? data.analysis.riskLevel}${
             data.analysis.isHumanCorrected
               ? ` · ${t.workspace.stageHints.correctedSuffix}`
               : ""
@@ -1184,7 +1361,7 @@ export function CaseWorkspace({
                   {data.caseItem.createdByName || "Staf LSM"}
                 </span>
                 {data.caseItem.createdAt
-                  ? ` (${new Intl.DateTimeFormat(intlTag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.caseItem.createdAt))})`
+                  ? ` (${formatWibDate(data.caseItem.createdAt, locale, { includeTime: true })})`
                   : ""}
                 {" · "}
                 {locale === "en" ? "Updated by" : "Diperbarui oleh"}{" "}
@@ -1192,7 +1369,7 @@ export function CaseWorkspace({
                   {data.caseItem.updatedByName || "Staf LSM"}
                 </span>
                 {data.caseItem.updatedAt
-                  ? ` (${new Intl.DateTimeFormat(intlTag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.caseItem.updatedAt))})`
+                  ? ` (${formatWibDate(data.caseItem.updatedAt, locale, { includeTime: true })})`
                   : ""}
               </p>
             ) : null}
@@ -1226,7 +1403,7 @@ export function CaseWorkspace({
                     {data.caseItem.createdByName || "Staf LSM"}
                   </span>
                   {data.caseItem.createdAt
-                    ? ` (${new Intl.DateTimeFormat(intlTag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.caseItem.createdAt))})`
+                    ? ` (${formatWibDate(data.caseItem.createdAt, locale, { includeTime: true })})`
                     : ""}
                   {" · "}
                   {locale === "en" ? "Updated by" : "Diperbarui oleh"}{" "}
@@ -1234,7 +1411,7 @@ export function CaseWorkspace({
                     {data.caseItem.updatedByName || "Staf LSM"}
                   </span>
                   {data.caseItem.updatedAt
-                    ? ` (${new Intl.DateTimeFormat(intlTag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.caseItem.updatedAt))})`
+                    ? ` (${formatWibDate(data.caseItem.updatedAt, locale, { includeTime: true })})`
                     : ""}
                 </p>
               ) : null}
@@ -1485,11 +1662,23 @@ export function CaseWorkspace({
                         {t.workspace.tabAnalysis.riskLevel}
                       </p>
                       <div className="mt-1.5">
-                        <Badge tone={RISK_TONE[data.analysis.riskLevel] ?? "neutral"}>
-                          {t.statuses.risk[data.analysis.riskLevel] ??
+                        <Badge
+                          tone={
+                            currentRiskMeta?.tone ??
+                            RISK_TONE[data.analysis.riskLevel] ??
+                            "neutral"
+                          }
+                        >
+                          {currentRiskMeta?.label ??
+                            t.statuses.risk[data.analysis.riskLevel] ??
                             data.analysis.riskLevel}
                         </Badge>
                       </div>
+                      {currentRiskMeta?.criteria ? (
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                          {currentRiskMeta.criteria}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-page)] p-3.5">
                       <p className="text-xs text-[var(--text-muted)]">
@@ -1508,11 +1697,17 @@ export function CaseWorkspace({
                         {t.workspace.tabAnalysis.responseRec}
                       </p>
                       <div className="mt-1.5">
-                        <Badge tone="accent">
-                          {t.statuses.recommendation[data.analysis.shouldRespond] ??
+                        <Badge tone={currentRespondMeta?.tone ?? "accent"}>
+                          {currentRespondMeta?.label ??
+                            t.statuses.recommendation[data.analysis.shouldRespond] ??
                             data.analysis.shouldRespond}
                         </Badge>
                       </div>
+                      {currentRespondMeta?.criteria ? (
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                          {currentRespondMeta.criteria}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -2055,7 +2250,38 @@ export function CaseWorkspace({
                       </p>
                     </div>
                     {checkAiSummary.flaggedCount > 0 ? (
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={
+                            !activeVersion || busyAction !== null || !drafEnabled
+                          }
+                          title={
+                            !drafEnabled
+                              ? locale === "en"
+                                ? "Draft model disabled in Admin Model"
+                                : "Model Draf dinonaktifkan di Admin Model"
+                              : undefined
+                          }
+                          onClick={() => void handleAutoFixChecklist()}
+                        >
+                          {busyAction?.startsWith("autofix_") ? (
+                            <Loader2
+                              size={13}
+                              strokeWidth={1.5}
+                              className="animate-spin"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Wand2 size={13} strokeWidth={1.5} aria-hidden="true" />
+                          )}
+                          <span>
+                            {busyAction?.startsWith("autofix_")
+                              ? `${t.workspace.tabCheck.autoFixingBtn} (${elapsedSeconds}s)`
+                              : `${t.workspace.tabCheck.autoFixAllBtn} (${checkAiSummary.flaggedCount})`}
+                          </span>
+                        </Button>
                         <button
                           type="button"
                           onClick={() => setCheckFilterFlaggedOnly(false)}
@@ -2215,9 +2441,32 @@ export function CaseWorkspace({
                                       hintMeta.noteBoxClass,
                                     )}
                                   >
-                                    <p className="font-medium text-[var(--text-primary)]">
-                                      {t.workspace.tabCheck.aiHintPrefix} · {hintLabel}
-                                    </p>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="font-medium text-[var(--text-primary)]">
+                                        {t.workspace.tabCheck.aiHintPrefix} · {hintLabel}
+                                      </p>
+                                      {hintMeta.isFlagged ? (
+                                        <button
+                                          type="button"
+                                          disabled={
+                                            !activeVersion ||
+                                            busyAction !== null ||
+                                            !drafEnabled
+                                          }
+                                          onClick={() =>
+                                            void handleAutoFixChecklist([tmpl.id])
+                                          }
+                                          className="inline-flex min-h-7 items-center gap-1 rounded-[5px] border border-[var(--accent)]/50 bg-[var(--bg-card)] px-2 text-[11px] font-medium text-[var(--accent)] hover:bg-[var(--accent-tint)] disabled:opacity-50 cursor-pointer"
+                                        >
+                                          <Wand2
+                                            size={11}
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                          />
+                                          <span>{t.workspace.tabCheck.autoFixItemBtn}</span>
+                                        </button>
+                                      ) : null}
+                                    </div>
                                     <p className="mt-0.5 leading-5 text-[var(--text-secondary)]">
                                       {res.aiNote}
                                     </p>
@@ -2340,6 +2589,31 @@ export function CaseWorkspace({
                         </Badge>
                       ) : null}
                     </div>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      className="mt-2.5 w-full"
+                      disabled={
+                        !activeVersion || busyAction !== null || !drafEnabled
+                      }
+                      onClick={() => void handleAutoFixChecklist()}
+                    >
+                      {busyAction?.startsWith("autofix_") ? (
+                        <Loader2
+                          size={14}
+                          strokeWidth={1.5}
+                          className="animate-spin"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Wand2 size={14} strokeWidth={1.5} aria-hidden="true" />
+                      )}
+                      <span>
+                        {busyAction?.startsWith("autofix_")
+                          ? `${t.workspace.tabCheck.autoFixingBtn} (${elapsedSeconds}s)`
+                          : `${t.workspace.tabCheck.autoFixAllBtn} (${checkAiSummary.flaggedCount})`}
+                      </span>
+                    </Button>
                   </div>
                 ) : null}
 
@@ -2441,6 +2715,85 @@ export function CaseWorkspace({
               </div>
             </CardHeader>
 
+            {/* Penugasan User Reviewer di Stage Tinjauan & Publish */}
+            <CardContent className="border-b border-[var(--border-hairline)] bg-[var(--bg-page)]/40 py-3.5">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)]">
+                      <UserCheck size={14} strokeWidth={1.5} className="text-[var(--accent)]" aria-hidden="true" />
+                      <span>{t.workspace.tabReview.assigneeLabel}</span>
+                    </span>
+                    <Badge
+                      tone={data.caseItem.assignedReviewerName ? "accent" : "neutral"}
+                    >
+                      {data.caseItem.assignedReviewerName
+                        ? `${t.workspace.tabReview.assignedBadgePrefix} ${data.caseItem.assignedReviewerName}`
+                        : t.workspace.tabReview.assigneeNotSet}
+                    </Badge>
+                  </div>
+                  {data.caseItem.assignedReviewerAt ? (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      {locale === "en" ? "Assigned by" : "Ditugaskan oleh"}{" "}
+                      {data.caseItem.assignedReviewerByName || "Staf LSM"} ·{" "}
+                      {formatWibDate(data.caseItem.assignedReviewerAt, locale, {
+                        includeTime: true,
+                      })}
+                    </p>
+                  ) : (data.assignableReviewers ?? []).length === 0 ? (
+                    <p className="text-[11px] text-[var(--warning)]">
+                      {t.workspace.tabReview.assigneeEmptyHint}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+                  <select
+                    aria-label={t.workspace.tabReview.assigneeLabel}
+                    value={assigneeSelection}
+                    onChange={(e) => setAssigneeSelection(e.target.value)}
+                    disabled={busyAction !== null}
+                    className="ui-select min-w-0 flex-1 sm:min-w-[240px] lg:flex-none"
+                  >
+                    <option value="">{t.workspace.tabReview.assigneePlaceholder}</option>
+                    {(data.assignableReviewers ?? []).map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} · {t.roles[u.role]}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={
+                      busyAction !== null ||
+                      assigneeSelection ===
+                        (data.caseItem.assignedReviewerId ?? "")
+                    }
+                    onClick={() =>
+                      void handleAssignReviewer(assigneeSelection || null)
+                    }
+                  >
+                    {busyAction === "assign_reviewer" ? (
+                      <Loader2
+                        size={13}
+                        strokeWidth={1.5}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <UserCheck size={13} strokeWidth={1.5} aria-hidden="true" />
+                    )}
+                    <span>
+                      {busyAction === "assign_reviewer"
+                        ? t.workspace.tabReview.assigneeSavingBtn
+                        : t.workspace.tabReview.assigneeSaveBtn}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+
             {!data.reviews || data.reviews.length === 0 ? (
               <CardContent className="text-sm text-[var(--text-secondary)]">
                 {t.workspace.tabReview.noReviewsYet}
@@ -2506,10 +2859,7 @@ export function CaseWorkspace({
                           data-label={t.common.createdAt}
                           className="whitespace-nowrap text-right font-mono-ui text-xs text-[var(--text-muted)]"
                         >
-                          {new Intl.DateTimeFormat(intlTag, {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          }).format(new Date(rev.createdAt))}
+                          {formatWibDate(rev.createdAt, locale, { includeTime: true })}
                         </td>
                       </tr>
                     ))}
@@ -2727,7 +3077,7 @@ export function CaseWorkspace({
                                   aria-hidden="true"
                                 />
                                 <span>
-                                  {new Intl.NumberFormat(intlTag).format(likes)}
+                                  {formatInteger(likes, locale)}
                                 </span>
                                 <span className="text-[11px] font-sans text-[var(--text-muted)]">
                                   {locale === "en" ? "likes" : "suka"}
@@ -2741,7 +3091,7 @@ export function CaseWorkspace({
                                   aria-hidden="true"
                                 />
                                 <span>
-                                  {new Intl.NumberFormat(intlTag).format(comments)}
+                                  {formatInteger(comments, locale)}
                                 </span>
                                 <span className="text-[11px] font-sans text-[var(--text-muted)]">
                                   {locale === "en" ? "comments" : "komentar"}
@@ -2754,17 +3104,13 @@ export function CaseWorkspace({
                             className="whitespace-nowrap text-right font-mono-ui text-xs"
                           >
                             <div className="text-[var(--text-primary)]">
-                              {new Intl.NumberFormat(intlTag).format(
-                                pub.reachCount,
-                              )}{" "}
+                              {formatInteger(pub.reachCount, locale)}{" "}
                               <span className="text-[10px] font-sans text-[var(--text-muted)]">
                                 {locale === "en" ? "reach" : "jangkau"}
                               </span>
                             </div>
                             <div className="mt-0.5 text-[var(--text-secondary)]">
-                              {new Intl.NumberFormat(intlTag).format(
-                                pub.engagementCount,
-                              )}{" "}
+                              {formatInteger(pub.engagementCount, locale)}{" "}
                               <span className="text-[10px] font-sans text-[var(--text-muted)]">
                                 {locale === "en" ? "inter." : "inter."}
                               </span>
@@ -2849,6 +3195,33 @@ export function CaseWorkspace({
                 onChange={(e) => setNarrativeType(e.target.value)}
                 className="ui-input"
               />
+              {narrativePresets.length > 0 ? (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {narrativePresets.map((preset) => {
+                    const presetLabel =
+                      locale === "en"
+                        ? preset.labelEn || preset.labelId
+                        : preset.labelId;
+                    const active =
+                      narrativeType.trim().toLowerCase() ===
+                      presetLabel.toLowerCase();
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => setNarrativeType(presetLabel)}
+                        className={`rounded-full px-2 py-0.5 text-[11px] transition ${
+                          active
+                            ? "bg-[var(--accent)] text-white"
+                            : "border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {presetLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
             <div className="space-y-1.5">
               <label
@@ -2867,10 +3240,11 @@ export function CaseWorkspace({
                 }
                 className="ui-select"
               >
-                <option value="rendah">{t.statuses.risk.rendah}</option>
-                <option value="sedang">{t.statuses.risk.sedang}</option>
-                <option value="tinggi">{t.statuses.risk.tinggi}</option>
-                <option value="ekstrem">{t.statuses.risk.ekstrem}</option>
+                {riskOptions.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -2907,6 +3281,46 @@ export function CaseWorkspace({
                 onChange={(e) => setTechniquesText(e.target.value)}
                 className="ui-input"
               />
+              {techniquePresets.length > 0 ? (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {techniquePresets.map((preset) => {
+                    const presetLabel =
+                      locale === "en"
+                        ? preset.labelEn || preset.labelId
+                        : preset.labelId;
+                    const existingTokens = techniquesText
+                      .split(",")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    const hasToken = existingTokens.some(
+                      (tok) => tok.toLowerCase() === presetLabel.toLowerCase(),
+                    );
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          const nextTokens = hasToken
+                            ? existingTokens.filter(
+                                (tok) =>
+                                  tok.toLowerCase() !==
+                                  presetLabel.toLowerCase(),
+                              )
+                            : [...existingTokens, presetLabel];
+                          setTechniquesText(nextTokens.join(", "));
+                        }}
+                        className={`rounded-full px-2 py-0.5 text-[11px] transition ${
+                          hasToken
+                            ? "bg-[var(--accent)] text-white"
+                            : "border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {presetLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -2928,10 +3342,22 @@ export function CaseWorkspace({
                 }
                 className="ui-select"
               >
-                <option value="perlu">{t.statuses.recommendation.perlu}</option>
-                <option value="pantau">{t.statuses.recommendation.pantau}</option>
-                <option value="abaikan">{t.statuses.recommendation.abaikan}</option>
+                {respondOptions.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
+              {(() => {
+                const selectedOpt = respondOptions.find(
+                  (o) => o.code === shouldRespond,
+                );
+                return selectedOpt?.criteria ? (
+                  <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    {selectedOpt.criteria}
+                  </p>
+                ) : null;
+              })()}
             </div>
             <div className="flex items-end pb-2">
               <label className="inline-flex min-h-11 items-center gap-2.5 text-sm text-[var(--text-primary)] cursor-pointer">

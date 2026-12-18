@@ -5,6 +5,7 @@ import {
   Ban,
   CheckCircle2,
   ClipboardCheck,
+  History,
   Layers,
   Pencil,
   PenTool,
@@ -12,9 +13,12 @@ import {
   Power,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import type { AiStandardAuditLogRow } from "@/lib/ai-standards-audit";
+import type { AnalysisParameterItem } from "@/lib/analysis-params-shared";
 import type {
   ChecklistCategory,
   ChecklistTemplateItem,
@@ -25,7 +29,10 @@ import type {
   PreferredPhraseRule,
 } from "@/lib/style-guide-service";
 import type { SystemCoreRuleItem } from "@/lib/system-rules-service";
+import { formatWibDate } from "@/lib/utils";
 import { useI18n } from "@/components/layout/i18n-provider";
+import { AiStandardsAuditTab } from "@/components/style/ai-standards-audit-tab";
+import { AnalysisParametersTab } from "@/components/style/analysis-parameters-tab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -42,6 +49,11 @@ export interface StyleGuideRecord {
   preferredPhrases: PreferredPhraseRule[];
   sampleExamples: string;
   isActive: boolean;
+  createdBy?: string | null;
+  createdByName?: string;
+  createdAt?: string | Date;
+  updatedBy?: string | null;
+  updatedByName?: string;
   updatedAt: string | Date;
 }
 
@@ -51,6 +63,8 @@ interface StyleGuidePanelProps {
   initialEffective: EffectiveStyleGuide;
   initialChecklists: ChecklistTemplateItem[];
   initialCoreRules: SystemCoreRuleItem[];
+  initialAnalysisParameters?: AnalysisParameterItem[];
+  initialAuditLogs?: AiStandardAuditLogRow[];
   userRole: AppRole;
   organizationName: string;
 }
@@ -105,12 +119,20 @@ export function StyleGuidePanel({
   initialEffective,
   initialChecklists,
   initialCoreRules,
+  initialAnalysisParameters = [],
+  initialAuditLogs = [],
   userRole,
   organizationName,
 }: StyleGuidePanelProps) {
   const { locale, t } = useI18n();
   const [activeTab, setActiveTab] = useState<
-    "effective" | "global" | "organization" | "checklist" | "core_rules"
+    | "effective"
+    | "global"
+    | "organization"
+    | "checklist"
+    | "core_rules"
+    | "analysis_params"
+    | "audit_log"
   >("effective");
   const [globalRecord, setGlobalRecord] = useState<StyleGuideRecord | null>(
     initialGlobal,
@@ -121,6 +143,28 @@ export function StyleGuidePanel({
     useState<ChecklistTemplateItem[]>(initialChecklists);
   const [coreRules, setCoreRules] =
     useState<SystemCoreRuleItem[]>(initialCoreRules);
+  const [analysisParameters, setAnalysisParameters] = useState<
+    AnalysisParameterItem[]
+  >(initialAnalysisParameters);
+  const [auditLogs, setAuditLogs] =
+    useState<AiStandardAuditLogRow[]>(initialAuditLogs);
+  const [loadingAuditLogs, setLoadingAuditLogs] = useState(false);
+
+  const refreshAuditLogs = useCallback(async () => {
+    setLoadingAuditLogs(true);
+    try {
+      const res = await fetch("/api/style-guide/audit-logs?limit=120");
+      if (!res.ok) return;
+      const payload = (await res.json()) as { logs?: AiStandardAuditLogRow[] };
+      if (Array.isArray(payload.logs)) {
+        setAuditLogs(payload.logs);
+      }
+    } catch {
+      // Pertahankan data log yang ada saat gangguan jaringan sementara
+    } finally {
+      setLoadingAuditLogs(false);
+    }
+  }, []);
   const [checklistCategoryFilter, setChecklistCategoryFilter] = useState<
     "all" | ChecklistCategory
   >("all");
@@ -297,6 +341,7 @@ export function StyleGuidePanel({
         setCoreRules(payload.rules);
       }
       setCoreRuleDialogOpen(false);
+      void refreshAuditLogs();
       setFeedback({
         tone: "positive",
         text: editingCoreRuleId
@@ -334,6 +379,7 @@ export function StyleGuidePanel({
       if (Array.isArray(payload.rules)) {
         setCoreRules(payload.rules);
       }
+      void refreshAuditLogs();
       setFeedback({
         tone: "positive",
         text: !item.isActive
@@ -374,6 +420,7 @@ export function StyleGuidePanel({
       }
       const deletedCode = deleteCoreRuleTarget.code;
       setDeleteCoreRuleTarget(null);
+      void refreshAuditLogs();
       setFeedback({
         tone: "positive",
         text:
@@ -437,6 +484,7 @@ export function StyleGuidePanel({
         setChecklists(payload.templates);
       }
       setChecklistDialogOpen(false);
+      void refreshAuditLogs();
       setFeedback({
         tone: "positive",
         text: editingChecklistId
@@ -474,6 +522,7 @@ export function StyleGuidePanel({
       if (Array.isArray(payload.templates)) {
         setChecklists(payload.templates);
       }
+      void refreshAuditLogs();
       setFeedback({
         tone: "positive",
         text: !item.isActive
@@ -514,6 +563,7 @@ export function StyleGuidePanel({
       }
       const deletedCode = deleteChecklistTarget.code;
       setDeleteChecklistTarget(null);
+      void refreshAuditLogs();
       setFeedback({
         tone: "positive",
         text:
@@ -589,6 +639,7 @@ export function StyleGuidePanel({
       setOrgRecord(payload.settings.orgGuide);
       setEffective(payload.effective);
       setEditScope(null);
+      void refreshAuditLogs();
 
       setFeedback({
         tone: "positive",
@@ -665,6 +716,7 @@ export function StyleGuidePanel({
     setGlobalRecord(payload.settings.globalGuide);
     setOrgRecord(payload.settings.orgGuide);
     setEffective(payload.effective);
+    void refreshAuditLogs();
   }
 
   function openAddForbiddenModal() {
@@ -806,7 +858,9 @@ export function StyleGuidePanel({
                 {locale === "en" ? "Add core rule" : "Tambah aturan inti"}
               </span>
             </Button>
-          ) : activeTab !== "checklist" && activeTab !== "core_rules" ? (
+          ) : activeTab === "effective" ||
+            activeTab === "global" ||
+            activeTab === "organization" ? (
             <>
               {canEditGlobal ? (
                 <Button onClick={() => openEditor("global")}>
@@ -890,6 +944,16 @@ export function StyleGuidePanel({
                 : `Aturan Sistem Inti AI (${coreRules.filter((r) => r.isActive).length})`,
             icon: ShieldCheck,
           },
+          {
+            id: "analysis_params",
+            label: `${t.styleGuide.tabs.analysisParams} (${analysisParameters.filter((p) => p.isActive).length})`,
+            icon: SlidersHorizontal,
+          },
+          {
+            id: "audit_log",
+            label: `${t.styleGuide.tabs.auditLog} (${auditLogs.length})`,
+            icon: History,
+          },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -899,16 +963,21 @@ export function StyleGuidePanel({
               type="button"
               role="tab"
               aria-selected={active}
-              onClick={() =>
+              onClick={() => {
                 setActiveTab(
                   tab.id as
                     | "effective"
                     | "global"
                     | "organization"
                     | "checklist"
-                    | "core_rules",
-                )
-              }
+                    | "core_rules"
+                    | "analysis_params"
+                    | "audit_log",
+                );
+                if (tab.id === "audit_log") {
+                  void refreshAuditLogs();
+                }
+              }}
               className={
                 active
                   ? "relative inline-flex min-h-11 shrink-0 items-center gap-2 px-3.5 text-sm font-medium text-[var(--accent)] after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-[var(--accent)] cursor-pointer"
@@ -922,8 +991,24 @@ export function StyleGuidePanel({
         })}
       </div>
 
-      {/* Tab Aturan Sistem Inti AI (diambil dari DB system_core_rules + ai/style-guide/system-core-rules.json) */}
-      {activeTab === "core_rules" ? (
+      {/* Tab Parameter Analisa Kasus & Tab Log Audit Perubahan */}
+      {activeTab === "analysis_params" ? (
+        <AnalysisParametersTab
+          parameters={analysisParameters}
+          canEditGlobal={canEditGlobal}
+          locale={locale}
+          onParametersChange={setAnalysisParameters}
+          onFeedback={setFeedback}
+          onMutated={() => void refreshAuditLogs()}
+        />
+      ) : activeTab === "audit_log" ? (
+        <AiStandardsAuditTab
+          logs={auditLogs}
+          loading={loadingAuditLogs}
+          locale={locale}
+          onRefresh={() => void refreshAuditLogs()}
+        />
+      ) : activeTab === "core_rules" ? (
         <Card className="overflow-hidden">
           <CardHeader className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
@@ -980,6 +1065,11 @@ export function StyleGuidePanel({
                   <th scope="col" className="w-28">
                     Status
                   </th>
+                  <th scope="col" className="w-56">
+                    {locale === "en"
+                      ? "Created & Updated"
+                      : "Dibuat & Diperbarui"}
+                  </th>
                   {canEditGlobal ? (
                     <th scope="col" className="w-40 text-right">
                       {t.common.action}
@@ -1029,6 +1119,49 @@ export function StyleGuidePanel({
                             ? "Inactive"
                             : "Nonaktif"}
                       </Badge>
+                    </td>
+                    <td
+                      data-label={
+                        locale === "en"
+                          ? "Created & Updated"
+                          : "Dibuat & Diperbarui"
+                      }
+                      className="text-xs text-[var(--text-secondary)]"
+                    >
+                      <div className="space-y-1.5">
+                        <div>
+                          <span className="block text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                            {locale === "en" ? "Created" : "Dibuat"}
+                          </span>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {item.createdByName || "Admin Sistem"}
+                          </span>
+                          {item.createdAt ? (
+                            <span className="block text-[11px] text-[var(--text-muted)]">
+                              {formatWibDate(item.createdAt, locale, {
+                                includeTime: true,
+                              })}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="border-t border-[var(--border-hairline)] pt-1">
+                          <span className="block text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                            {locale === "en" ? "Updated" : "Diperbarui"}
+                          </span>
+                          <span className="font-medium text-[var(--text-primary)]">
+                            {item.updatedByName ||
+                              item.createdByName ||
+                              "Admin Sistem"}
+                          </span>
+                          {item.updatedAt ? (
+                            <span className="block text-[11px] text-[var(--text-muted)]">
+                              {formatWibDate(item.updatedAt, locale, {
+                                includeTime: true,
+                              })}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
                     </td>
                     {canEditGlobal ? (
                       <td
@@ -1205,6 +1338,11 @@ export function StyleGuidePanel({
                     <th scope="col" className="w-28">
                       Status
                     </th>
+                    <th scope="col" className="w-56">
+                      {locale === "en"
+                        ? "Created & Updated"
+                        : "Dibuat & Diperbarui"}
+                    </th>
                     {canEditGlobal ? (
                       <th scope="col" className="w-44 text-right">
                         {t.common.action}
@@ -1284,6 +1422,49 @@ export function StyleGuidePanel({
                                   ? "Inactive"
                                   : "Nonaktif"}
                             </Badge>
+                          </td>
+                          <td
+                            data-label={
+                              locale === "en"
+                                ? "Created & Updated"
+                                : "Dibuat & Diperbarui"
+                            }
+                            className="text-xs text-[var(--text-secondary)]"
+                          >
+                            <div className="space-y-1.5">
+                              <div>
+                                <span className="block text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                                  {locale === "en" ? "Created" : "Dibuat"}
+                                </span>
+                                <span className="font-medium text-[var(--text-primary)]">
+                                  {item.createdByName || "Admin Sistem"}
+                                </span>
+                                {item.createdAt ? (
+                                  <span className="block text-[11px] text-[var(--text-muted)]">
+                                    {formatWibDate(item.createdAt, locale, {
+                                      includeTime: true,
+                                    })}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="border-t border-[var(--border-hairline)] pt-1">
+                                <span className="block text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+                                  {locale === "en" ? "Updated" : "Diperbarui"}
+                                </span>
+                                <span className="font-medium text-[var(--text-primary)]">
+                                  {item.updatedByName ||
+                                    item.createdByName ||
+                                    "Admin Sistem"}
+                                </span>
+                                {item.updatedAt ? (
+                                  <span className="block text-[11px] text-[var(--text-muted)]">
+                                    {formatWibDate(item.updatedAt, locale, {
+                                      includeTime: true,
+                                    })}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
                           </td>
                           {canEditGlobal ? (
                             <td
@@ -1374,6 +1555,102 @@ export function StyleGuidePanel({
         </Card>
       ) : (
         <div className="space-y-6">
+          {(activeTab === "global"
+            ? globalRecord
+            : activeTab === "organization"
+              ? orgRecord
+              : globalRecord || orgRecord) ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {activeTab !== "organization" && globalRecord ? (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {locale === "en"
+                        ? "Shared Coalition Standard (5 NGOs)"
+                        : "Standar Bersama Koalisi (5 LSM)"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("audit_log");
+                        void refreshAuditLogs();
+                      }}
+                      className="font-medium text-[var(--accent)] hover:underline"
+                    >
+                      {locale === "en" ? "View full log →" : "Lihat log lengkap →"}
+                    </button>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+                    <span>
+                      {locale === "en" ? "Created by" : "Dibuat oleh"}{" "}
+                      <strong className="font-medium text-[var(--text-primary)]">
+                        {globalRecord.createdByName || "Admin Sistem"}
+                      </strong>
+                      {globalRecord.createdAt
+                        ? ` · ${formatWibDate(globalRecord.createdAt, locale, { includeTime: true })}`
+                        : ""}
+                    </span>
+                    <span>
+                      {locale === "en" ? "Updated by" : "Diperbarui oleh"}{" "}
+                      <strong className="font-medium text-[var(--text-primary)]">
+                        {globalRecord.updatedByName ||
+                          globalRecord.createdByName ||
+                          "Admin Sistem"}
+                      </strong>{" "}
+                      ·{" "}
+                      {formatWibDate(globalRecord.updatedAt, locale, {
+                        includeTime: true,
+                      })}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+              {activeTab !== "global" && orgRecord ? (
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-3 text-xs text-[var(--text-secondary)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {locale === "en"
+                        ? `${organizationName} Override`
+                        : `Aturan Tambahan ${organizationName}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab("audit_log");
+                        void refreshAuditLogs();
+                      }}
+                      className="font-medium text-[var(--accent)] hover:underline"
+                    >
+                      {locale === "en" ? "View full log →" : "Lihat log lengkap →"}
+                    </button>
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+                    <span>
+                      {locale === "en" ? "Created by" : "Dibuat oleh"}{" "}
+                      <strong className="font-medium text-[var(--text-primary)]">
+                        {orgRecord.createdByName || "Admin / Editor LSM"}
+                      </strong>
+                      {orgRecord.createdAt
+                        ? ` · ${formatWibDate(orgRecord.createdAt, locale, { includeTime: true })}`
+                        : ""}
+                    </span>
+                    <span>
+                      {locale === "en" ? "Updated by" : "Diperbarui oleh"}{" "}
+                      <strong className="font-medium text-[var(--text-primary)]">
+                        {orgRecord.updatedByName ||
+                          orgRecord.createdByName ||
+                          "Admin / Editor LSM"}
+                      </strong>{" "}
+                      ·{" "}
+                      {formatWibDate(orgRecord.updatedAt, locale, {
+                        includeTime: true,
+                      })}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div className="grid gap-6 xl:grid-cols-12">
             <Card className="xl:col-span-6">
               <CardHeader className="flex flex-wrap items-center justify-between gap-2">

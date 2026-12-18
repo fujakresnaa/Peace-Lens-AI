@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatInteger, formatWibDate } from "@/lib/utils";
 
 export interface MelPublicationRow {
   id: string;
@@ -98,7 +98,7 @@ const PER_NGO_GOAL = 2;
 const SATISFACTION_GOAL_PCT = 80;
 
 export function MelDashboardPanel({ initialData, userRole }: MelDashboardProps) {
-  const { locale, intlTag, t } = useI18n();
+  const { locale, t } = useI18n();
   const [data, setData] = useState(initialData);
   const [detailTab, setDetailTab] = useState<DetailTab>("orgs");
 
@@ -204,9 +204,8 @@ export function MelDashboardPanel({ initialData, userRole }: MelDashboardProps) 
     }
   }
 
-  const fmtNum = (n: number) => new Intl.NumberFormat(intlTag).format(n);
-  const fmtDate = (d: string | Date) =>
-    new Intl.DateTimeFormat(intlTag, { dateStyle: "medium" }).format(new Date(d));
+  const fmtNum = (n: number) => formatInteger(n, locale);
+  const fmtDate = (d: string | Date) => formatWibDate(d, locale);
 
   const recentPublications = useMemo(
     () => data.recentPublications ?? [],

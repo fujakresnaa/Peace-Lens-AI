@@ -30,6 +30,8 @@ Dokumen ini disiapkan untuk tim koordinator Bersinergi dan pengelola server (VPS
   - `ai/checklists/checklist-peacelens.txt`
   - `ai/checklists/default-checklist.json`
   - `ai/style-guide/default-style.json`
+  - `ai/style-guide/system-core-rules.json`
+  - `ai/style-guide/analysis-parameters.json`
 - **Gateway LiteLLM:** `litellm/config.yaml`
 - **20 Kasus Uji (Indonesia, Cerbon, Prompt Injection):** `ai/test-cases/20-kasus-uji-cirebon.json`
 
@@ -80,7 +82,7 @@ Dokumen ini disiapkan untuk tim koordinator Bersinergi dan pengelola server (VPS
    docker compose up -d --force-recreate litellm
    ```
 5. **Peringatan Embedding:** Jika `GEMINI_EMBEDDING_MODEL` diganti, **seluruh dokumen tervalidasi di `/pustaka` wajib di-index ulang** (kembalikan ke Draf lalu tekan Validasi ulang untuk RAG). Apabila `embedding-model` tidak tersedia, sistem tetap mengindeks potongan teks dan menjalankan pencarian *full-text* Bahasa Indonesia di PostgreSQL.
-6. **Pedoman Gaya Bersama (`/gaya`):** Admin Bersinergi dapat mengubah standar suara, struktur paragraf, frasa terlarang, dan padanan kata lintas 5 LSM tanpa menyentuh kode; koordinator/reviewer LSM dapat menambahkan catatan lokal LSM masing-masing.
+6. **Standar & Aturan AI (`/gaya`):** Admin Bersinergi dapat mengubah standar suara, struktur paragraf, frasa terlarang, padanan kata, butir checklist, aturan sistem inti AI, serta **Parameter Analisa Kasus** (status respons, tingkat risiko, jenis narasi, teknik manipulasi, dan indikasi NVE) tanpa menyentuh kode; koordinator/reviewer LSM dapat menambahkan catatan lokal LSM masing-masing. Seluruh perubahan tercatat lengkap dengan informasi pembuat, pembaru, dan waktu WIB di tab **Riwayat Perubahan (Log)**.
 
 ---
 

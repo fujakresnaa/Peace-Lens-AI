@@ -54,6 +54,8 @@ async function runMigrations() {
       "0003_native_rag_and_style_guide.sql",
       "0004_audit_soft_delete_and_prompt_config.sql",
       "0005_system_core_rules_and_pub_meta.sql",
+      "0006_reviewer_assignment.sql",
+      "0007_ai_standards_audit_and_analysis_params.sql",
     ];
     for (const filename of files) {
       const existing = await client.query(
@@ -82,10 +84,35 @@ async function runMigrations() {
         throw err;
       }
     }
+
+    await ensureAppRoleGrants(client);
   } finally {
     client.release();
     await pool.end();
   }
+}
+
+async function ensureAppRoleGrants(client: PoolClient) {
+  const appUser = (process.env.APP_DB_USER || "peacelens_app").trim();
+  if (!appUser) return;
+
+  const roleRes = await client.query<{ rolname: string }>(
+    "SELECT rolname FROM pg_roles WHERE rolname = $1 LIMIT 1",
+    [appUser],
+  );
+  const roleName = roleRes.rows[0]?.rolname;
+  if (!roleName) return;
+
+  const quotedRole = `"${roleName.replace(/"/g, '""')}"`;
+  await client.query(`
+    GRANT USAGE ON SCHEMA public TO ${quotedRole};
+    GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${quotedRole};
+    GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${quotedRole};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${quotedRole};
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public
+      GRANT USAGE, SELECT ON SEQUENCES TO ${quotedRole};
+  `);
 }
 
 runMigrations().catch((err) => {

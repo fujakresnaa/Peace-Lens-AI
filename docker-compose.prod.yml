@@ -110,6 +110,7 @@ services:
       - "3000"
     environment:
       NODE_ENV: production
+      TZ: ${TZ:-Asia/Jakarta}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Wajib isi URL publik HTTPS, mis. https://peacelens.domain.org}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Wajib isi URL publik HTTPS, mis. https://peacelens.domain.org}
       BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}

@@ -28,7 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { cn } from "@/lib/utils";
+import { cn, formatWibDate } from "@/lib/utils";
 
 export interface ContextDocRow {
   id: string;
@@ -165,7 +165,7 @@ export function ContextLibraryPanel({
   userName: string;
   userOrganizationId: string;
 }) {
-  const { locale, intlTag, t } = useI18n();
+  const { locale, t } = useI18n();
   const [documents, setDocuments] = useState<ContextDocRow[]>(initialDocuments);
   const [deletedDocuments, setDeletedDocuments] = useState<ContextDocRow[]>(
     initialDeletedDocuments,
@@ -596,10 +596,7 @@ export function ContextLibraryPanel({
     }
   }
 
-  const formatDate = (value: string | Date) =>
-    new Intl.DateTimeFormat(intlTag, { dateStyle: "medium" }).format(
-      new Date(value),
-    );
+  const formatDate = (value: string | Date) => formatWibDate(value, locale);
 
   return (
     <div className="space-y-6">

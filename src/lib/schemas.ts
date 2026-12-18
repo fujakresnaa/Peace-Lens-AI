@@ -65,6 +65,15 @@ export const checkOutputSchema = z.object({
 
 export type CheckOutput = z.infer<typeof checkOutputSchema>;
 
+export const autoFixDraftOutputSchema = z.object({
+  fixed_content: z.string().min(20),
+  addressed_codes: z.array(z.string()).default([]),
+  change_summary: z.string().min(3),
+  unverified_claims: z.array(z.string()).default([]),
+});
+
+export type AutoFixDraftOutput = z.infer<typeof autoFixDraftOutputSchema>;
+
 export function parseJsonWithFence<TSchema extends z.ZodTypeAny>(
   raw: unknown,
   schema: TSchema,

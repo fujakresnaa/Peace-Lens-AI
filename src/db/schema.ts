@@ -189,6 +189,13 @@ export const cases = pgTable("cases", {
     .notNull()
     .default({ removedCount: 0, categories: [] }),
   selectedDraftVersionId: uuid("selected_draft_version_id"),
+  assignedReviewerId: text("assigned_reviewer_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  assignedReviewerAt: timestamp("assigned_reviewer_at", { withTimezone: true }),
+  assignedReviewerBy: text("assigned_reviewer_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
   status: caseStatusEnum("status").notNull().default("draft_analysis"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -301,6 +308,18 @@ export const checklistTemplates = pgTable("checklist_templates", {
   sortOrder: integer("sort_order").notNull().default(0),
   isRequired: boolean("is_required").notNull().default(true),
   isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedBy: text("updated_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 export const checklistResults = pgTable(
@@ -432,6 +451,12 @@ export const styleGuides = pgTable("style_guides", {
     .default([]),
   sampleExamples: text("sample_examples").notNull().default(""),
   isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
   updatedBy: text("updated_by").references(() => users.id, {
     onDelete: "set null",
   }),
@@ -481,6 +506,12 @@ export const systemCoreRules = pgTable("system_core_rules", {
   ruleEn: text("rule_en").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
   isActive: boolean("is_active").notNull().default(true),
+  createdBy: text("created_by").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
   updatedBy: text("updated_by").references(() => users.id, {
     onDelete: "set null",
   }),
@@ -488,6 +519,41 @@ export const systemCoreRules = pgTable("system_core_rules", {
     .notNull()
     .defaultNow(),
 });
+
+export const analysisParameterConfigs = pgTable(
+  "analysis_parameter_configs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    parameterGroup: text("parameter_group").notNull(),
+    code: text("code").notNull(),
+    labelId: text("label_id").notNull(),
+    labelEn: text("label_en").notNull(),
+    criteriaId: text("criteria_id").notNull(),
+    criteriaEn: text("criteria_en").notNull(),
+    badgeTone: text("badge_tone").notNull().default("neutral"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isSystemEnum: boolean("is_system_enum").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: text("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedBy: text("updated_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("analysis_parameter_group_code_idx").on(
+      table.parameterGroup,
+      table.code,
+    ),
+  ],
+);
 
 export const surveys = pgTable("surveys", {
   id: uuid("id").defaultRandom().primaryKey(),

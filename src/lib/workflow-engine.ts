@@ -6,6 +6,10 @@ import yaml from "js-yaml";
 import { db, type RlsContext } from "@/db";
 import { modelRoutingConfigs } from "@/db/schema";
 import {
+  formatAnalysisParametersForPrompt,
+  listAnalysisParameters,
+} from "./analysis-params-service";
+import {
   AiGatewayError,
   callLiteLlmChat,
   type ChatCompletionMeta,
@@ -15,10 +19,12 @@ import { sanitizeUntrustedPostForPrompt } from "./pii-redactor";
 import { retrieveValidatedRagChunks, type RetrievedRagChunk } from "./rag-service";
 import {
   analysisOutputSchema,
+  autoFixDraftOutputSchema,
   checkOutputSchema,
   draftOutputSchema,
   parseJsonWithFence,
   type AnalysisOutput,
+  type AutoFixDraftOutput,
   type CheckOutput,
   type DraftOutput,
 } from "./schemas";
@@ -119,20 +125,24 @@ async function buildEnrichedSystemPrompt(params: {
   basePrompt: string;
   effectiveMaxTokens: number;
   outputTokenTarget: number | null;
+  extraSections?: string[];
 }): Promise<string> {
   const coreRules = await listSystemCoreRules({ activeOnly: true });
   const coreBlock = formatCoreRulesForPrompt(coreRules);
-  const withCore = coreBlock
-    ? `${params.basePrompt}\n\n${coreBlock}`
-    : params.basePrompt;
+  const parts = [
+    params.basePrompt,
+    ...(coreBlock ? [coreBlock] : []),
+    ...(params.extraSections ?? []).filter((s) => s.trim().length > 0),
+  ];
+  const combined = parts.join("\n\n");
   if (!params.outputTokenTarget || params.outputTokenTarget <= 0) {
-    return withCore;
+    return combined;
   }
   const safeTarget = Math.min(
     params.outputTokenTarget,
     params.effectiveMaxTokens,
   );
-  return `${withCore}\n\nBATAS ANGGARAN OUTPUT TOKEN: Susun keluaran sekitar ${safeTarget} token (batas maksimum keras ${params.effectiveMaxTokens} token) tanpa menghilangkan struktur JSON wajib.`;
+  return `${combined}\n\nBATAS ANGGARAN OUTPUT TOKEN: Susun keluaran sekitar ${safeTarget} token (batas maksimum keras ${params.effectiveMaxTokens} token) tanpa menghilangkan struktur JSON wajib.`;
 }
 
 function buildLanguageInstruction(lang?: UiLanguage): string {
@@ -157,10 +167,13 @@ export async function runAnalysisWorkflow(params: {
   const runtime = await loadWorkflowRuntimeConfig(spec.model_alias);
   assertWorkflowEnabled(spec.model_alias, "Analisis", runtime);
   const effectiveMaxTokens = runtime.maxOutputTokens ?? spec.max_tokens ?? 2000;
+  const activeParameters = await listAnalysisParameters({ activeOnly: true });
+  const parametersBlock = formatAnalysisParametersForPrompt(activeParameters);
   const effectiveSystemPrompt = await buildEnrichedSystemPrompt({
     basePrompt: systemPrompt,
     effectiveMaxTokens,
     outputTokenTarget: runtime.outputTokenTarget,
+    extraSections: parametersBlock ? [parametersBlock] : [],
   });
   const safePost = sanitizeUntrustedPostForPrompt(params.redactedText);
   const langHint = buildLanguageInstruction(params.uiLanguage);
@@ -382,5 +395,142 @@ export async function runCheckWorkflow(
     data: parsed,
     meta,
     workflowRunId: `wf_cek_${randomUUID()}`,
+  };
+}
+
+export async function runAutoFixDraftWorkflow(
+  ctx: RlsContext,
+  params: {
+    draftContent: string;
+    citations: Array<{ title: string; source: string; excerpt?: string }>;
+    platform?: string;
+    format?: string;
+    tone?: string;
+    targetAudience?: string;
+    analysisSummary?: string;
+    flaggedItems: Array<{
+      code: string;
+      category: string;
+      title: string;
+      description: string;
+      aiStatusHint: string;
+      aiNote: string;
+      humanNote?: string;
+    }>;
+    userIdentifier: string;
+    uiLanguage?: UiLanguage;
+    overrides?: LiteLlmConfigOverrides;
+  },
+): Promise<{
+  data: AutoFixDraftOutput;
+  meta: ChatCompletionMeta;
+  workflowRunId: string;
+  retrievedChunks: RetrievedRagChunk[];
+}> {
+  const { spec, systemPrompt } = await loadWorkflowSpec("04-autofix.yml");
+  const runtime = await loadWorkflowRuntimeConfig(spec.model_alias);
+  assertWorkflowEnabled(spec.model_alias, "Auto-Fix Checklist", runtime);
+  const effectiveMaxTokens = runtime.maxOutputTokens ?? spec.max_tokens ?? 3200;
+  const effectiveSystemPrompt = await buildEnrichedSystemPrompt({
+    basePrompt: systemPrompt,
+    effectiveMaxTokens,
+    outputTokenTarget: runtime.outputTokenTarget,
+  });
+
+  const styleGuide = await getEffectiveStyleGuide(ctx);
+  const safeDraft = sanitizeUntrustedPostForPrompt(params.draftContent);
+  const forbiddenMatches = findForbiddenStylePhrases(params.draftContent, styleGuide);
+
+  const ragQuery = [
+    params.analysisSummary ?? "",
+    params.flaggedItems.map((i) => `${i.title} ${i.aiNote}`).join(" "),
+    params.draftContent.slice(0, 300),
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const retrievedChunks = await retrieveValidatedRagChunks(ctx, {
+    queryText: ragQuery,
+    topK: spec.rag?.top_k ?? 4,
+    liteLlmOverrides: params.overrides,
+  });
+
+  const ragBlock =
+    retrievedChunks.length > 0
+      ? retrievedChunks
+          .map(
+            (chunk, idx) =>
+              `[Dokumen ${idx + 1}] Judul: ${chunk.documentTitle} | Sumber: ${chunk.source} | Validator: ${chunk.validatorName || "Tim LSM"}\n${chunk.content}`,
+          )
+          .join("\n\n---\n\n")
+      : "(Tidak ada dokumen pustaka tervalidasi tambahan. Jangan mengarang fakta baru; pertahankan atau tandai [perlu diverifikasi] bila perlu.)";
+
+  const langHint = buildLanguageInstruction(params.uiLanguage);
+  const issuesText = params.flaggedItems
+    .map((item, idx) => {
+      const lines = [
+        `${idx + 1}. [${item.code}] (${item.category}) ${item.title}`,
+        `   Kriteria checklist: ${item.description}`,
+        `   Status AI: ${item.aiStatusHint}`,
+        `   Temuan / feedback AI: ${item.aiNote || "Perlu penyesuaian agar sesuai kriteria."}`,
+      ];
+      if (item.humanNote?.trim()) {
+        lines.push(`   Catatan pemeriksa manusia: ${item.humanNote.trim()}`);
+      }
+      return lines.join("\n");
+    })
+    .join("\n\n");
+
+  const userPrompt = [
+    ...(langHint ? [langHint, ""] : []),
+    "PEDOMAN GAYA BAHASA BERSAMA:",
+    formatStyleGuideForPrompt(styleGuide, params.platform),
+    ...(forbiddenMatches.length > 0
+      ? [
+          "",
+          `FRASA TERLARANG YANG TERDETEKSI DI DRAF SAAT INI (WAJIB DIHAPUS/DIGANTI): ${forbiddenMatches.join(", ")}`,
+        ]
+      : []),
+    "",
+    "KONTEKS TARGET KONTEN:",
+    `- Audiens sasaran: ${params.targetAudience || "Warga Cirebon & audiens umum"}`,
+    `- Platform: ${params.platform || "instagram"}`,
+    `- Format: ${params.format || "caption"}`,
+    `- Nada: ${params.tone || "Hangat, empatik, jelas"}`,
+    ...(params.analysisSummary
+      ? [`- Ringkasan kasus: ${params.analysisSummary}`]
+      : []),
+    "",
+    "RUJUKAN YANG SUDAH DIPAKAI DRAF:",
+    JSON.stringify(params.citations),
+    "",
+    "KONTEKS PUSTAKA TERVALIDASI (RAG):",
+    ragBlock,
+    "",
+    "DAFTAR BUTIR CHECKLIST YANG TIDAK SESUAI / PERLU DIPERBAIKI (WAJIB DIATASI SEMUANYA):",
+    issuesText,
+    "",
+    "ISI DRAF SAAT INI YANG PERLU DIPERBAIKI:",
+    safeDraft,
+  ].join("\n");
+
+  const { content, meta } = await callLiteLlmChat({
+    modelAlias: spec.model_alias,
+    systemPrompt: effectiveSystemPrompt,
+    userPrompt,
+    temperature: spec.temperature ?? 0.2,
+    maxTokens: effectiveMaxTokens,
+    userIdentifier: params.userIdentifier,
+    overrides: params.overrides,
+  });
+
+  const data = parseJsonWithFence(content, autoFixDraftOutputSchema);
+  data.addressed_codes = data.addressed_codes.map((c) => c.trim().toUpperCase());
+
+  return {
+    data,
+    meta,
+    workflowRunId: `wf_autofix_${randomUUID()}`,
+    retrievedChunks,
   };
 }

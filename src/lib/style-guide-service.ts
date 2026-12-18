@@ -3,6 +3,7 @@ import path from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
 import { withRlsContext, type RlsContext } from "@/db";
 import { auditLogs, styleGuides } from "@/db/schema";
+import { resolveUserNamesMap } from "./ai-standards-audit";
 import { ForbiddenError } from "./session";
 
 interface DefaultStyleFilePayload {
@@ -83,9 +84,36 @@ export async function getStyleGuideSettings(ctx: RlsContext) {
       .where(eq(styleGuides.organizationId, ctx.organizationId))
       .limit(1);
 
+    const userMap = await resolveUserNamesMap(tx, [
+      globalGuide?.createdBy,
+      globalGuide?.updatedBy,
+      orgGuide?.createdBy,
+      orgGuide?.updatedBy,
+    ]);
+
     return {
-      globalGuide: globalGuide ?? null,
-      orgGuide: orgGuide ?? null,
+      globalGuide: globalGuide
+        ? {
+            ...globalGuide,
+            createdByName: globalGuide.createdBy
+              ? userMap.get(globalGuide.createdBy)
+              : undefined,
+            updatedByName: globalGuide.updatedBy
+              ? userMap.get(globalGuide.updatedBy)
+              : undefined,
+          }
+        : null,
+      orgGuide: orgGuide
+        ? {
+            ...orgGuide,
+            createdByName: orgGuide.createdBy
+              ? userMap.get(orgGuide.createdBy)
+              : undefined,
+            updatedByName: orgGuide.updatedBy
+              ? userMap.get(orgGuide.updatedBy)
+              : undefined,
+          }
+        : null,
     };
   });
 }
@@ -215,6 +243,7 @@ export async function upsertStyleGuide(
           ),
           sampleExamples: input.sampleExamples.trim(),
           isActive: input.isActive ?? true,
+          createdBy: ctx.userId ?? null,
           updatedBy: ctx.userId ?? null,
         })
         .returning();
@@ -229,10 +258,27 @@ export async function upsertStyleGuide(
           : "style_guide.org_updated",
       entityType: "style_guide",
       entityId: savedRow.id,
-      metadata: { name: savedRow.name, scope: input.scope },
+      metadata: {
+        name: savedRow.name,
+        scope: input.scope,
+        changeType: existing.length > 0 ? "updated" : "created",
+      },
     });
 
-    return savedRow;
+    const userMap = await resolveUserNamesMap(tx, [
+      savedRow.createdBy,
+      savedRow.updatedBy,
+    ]);
+
+    return {
+      ...savedRow,
+      createdByName: savedRow.createdBy
+        ? userMap.get(savedRow.createdBy)
+        : undefined,
+      updatedByName: savedRow.updatedBy
+        ? userMap.get(savedRow.updatedBy)
+        : undefined,
+    };
   });
 
   if (input.scope === "global" && input.syncFiles !== false) {
