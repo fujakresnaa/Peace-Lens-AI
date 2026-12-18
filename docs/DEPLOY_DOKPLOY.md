@@ -76,17 +76,32 @@ Dokploy (docker-compose.prod.yml)
 
 ---
 
-## 3. Menghubungkan Auto-Deploy Webhook (GitHub → Dokploy)
+## 3. Menghubungkan Auto-Deploy (GitHub → Dokploy)
 
-Agar setiap push ke `main` otomatis me-redeploy Dokploy **setelah** image baru selesai masuk Git Registry:
+Agar setiap push ke `main` otomatis me-redeploy Dokploy **setelah** image baru selesai masuk Git Registry, tersedia dua cara di workflow [`.github/workflows/deploy-registry.yml`](../.github/workflows/deploy-registry.yml):
 
-1. Di Dokploy service Compose → tab **Deployments / General**:
-   - Pastikan toggle **Auto Deploy** dalam keadaan **ON** (karena endpoint `/api/deploy/compose/<token>` hanya menerima pemicu saat Auto Deploy aktif).
+### Opsi A (Direkomendasikan — REST API `/api/compose.deploy`, bebas error `Branch Not Match`)
+
+Opsi ini langsung memicu deploy Compose tanpa pengecekan branch webhook, sehingga tetap berjalan baik ketika Compose di Dokploy memakai **Provider `Raw`**, **Provider `Git`**, maupun saat **Auto Deploy** dimatikan (untuk mencegah deploy ganda sebelum build GHCR selesai).
+
+1. Di Dokploy → **Settings → Profile → API/CLI Keys**, buat/salin API Key.
+2. Catat **Compose ID** (terlihat di URL atau pengaturan service Compose di Dokploy).
+3. Di GitHub repository → **Settings → Secrets and variables → Actions → New repository secret**, tambahkan:
+   - `DOKPLOY_API_KEY`: API key Dokploy.
+   - `DOKPLOY_COMPOSE_ID`: ID service Compose di Dokploy.
+   - `DOKPLOY_URL`: URL dasar Dokploy (mis. `http://<IP-VPS>:3000` atau `https://dokploy.domainanda.id`). *(Opsional jika `DOKPLOY_DEPLOY_WEBHOOK_URL` sudah ada — origin URL akan diekstrak otomatis dari URL webhook).*
+
+### Opsi B (Webhook `/api/deploy/compose/<token>`)
+
+Digunakan otomatis bila `DOKPLOY_API_KEY` dan `DOKPLOY_COMPOSE_ID` tidak diset.
+
+1. Di Dokploy service Compose → tab **General / Deployments**:
+   - Pastikan Compose memakai **Provider Git / GitHub** (bukan `Raw`), isi **Branch = `main`**, dan pastikan toggle **Auto Deploy** dalam keadaan **ON**. *(Jika provider `Raw` atau branch masih `master`/kosong, Dokploy akan membalas HTTP `301 {"message":"Branch Not Match"}`.)*
    - Salin **Webhook URL** (`/api/deploy/compose/<token>`).
    - **Penting:** jangan memasang webhook Dokploy langsung di **GitHub Repo → Settings → Webhooks**, dan pilih **Source: Git (Custom/HTTPS URL)** apabila tidak ingin GitHub App Dokploy memicu deploy ganda sebelum build image GHCR di GitHub Actions selesai.
 2. Di GitHub repository → **Settings → Secrets and variables → Actions → New repository secret**:
    - Name: `DOKPLOY_DEPLOY_WEBHOOK_URL`
-   - Value: tempel Webhook URL dari Dokploy *(jangan pernah menuliskan URL webhook rahasia ini langsung di berkas workflow repo)*.
+   - Value: tempel Webhook URL dari Dokploy *(jangan pernah menuliskan URL webhook rahasia atau API key ini langsung di berkas workflow repo)*.
 
 *(Jika Anda menjalankan CI untuk arsitektur ARM64 VPS seperti Oracle Ampere/Hetzner CAX, tambahkan Repository Variable `DOCKER_PLATFORMS=linux/arm64` atau `linux/amd64,linux/arm64`.)*
 

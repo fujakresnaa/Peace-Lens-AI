@@ -132,8 +132,11 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Trigger Dokploy Redeploy Webhook
+      - name: Trigger Dokploy Redeploy
         env:
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
+          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_WEBHOOK_URL: ${{ secrets.DOKPLOY_DEPLOY_WEBHOOK_URL }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
@@ -141,8 +144,43 @@ jobs:
           TARGET_SHA: ${{ github.sha }}
           REPO_NAME: ${{ github.repository }}
         run: |
+          if [ -n "${DOKPLOY_API_KEY:-}" ] || [ -n "${DOKPLOY_COMPOSE_ID:-}" ]; then
+            if [ -z "${DOKPLOY_API_KEY:-}" ] || [ -z "${DOKPLOY_COMPOSE_ID:-}" ]; then
+              echo "DOKPLOY_API_KEY dan DOKPLOY_COMPOSE_ID harus diset berpasangan." >&2
+              exit 1
+            fi
+
+            base_url="${DOKPLOY_URL:-}"
+            if [ -z "$base_url" ] && [ -n "${DOKPLOY_WEBHOOK_URL:-}" ]; then
+              base_url=$(node -e 'try { process.stdout.write(new URL(process.env.DOKPLOY_WEBHOOK_URL).origin); } catch {}')
+            fi
+            if [ -z "$base_url" ]; then
+              echo "DOKPLOY_URL (atau DOKPLOY_DEPLOY_WEBHOOK_URL) harus diset bersama DOKPLOY_API_KEY dan DOKPLOY_COMPOSE_ID." >&2
+              exit 1
+            fi
+
+            base_url="${base_url%/}"
+            api_payload=$(node -e 'process.stdout.write(JSON.stringify({ composeId: process.env.DOKPLOY_COMPOSE_ID }))')
+
+            status=$(curl --silent --show-error -o /tmp/dokploy-deploy.out -w "%{http_code}" \
+              -X POST "$base_url/api/compose.deploy" \
+              -H "Content-Type: application/json" \
+              -H "x-api-key: $DOKPLOY_API_KEY" \
+              -d "$api_payload")
+
+            echo "Dokploy API compose.deploy HTTP status: $status"
+            cat /tmp/dokploy-deploy.out || true
+            echo ""
+
+            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+              echo "Gagal memicu deploy Dokploy via API (status HTTP $status)." >&2
+              exit 1
+            fi
+            exit 0
+          fi
+
           if [ -z "${DOKPLOY_WEBHOOK_URL:-}" ]; then
-            echo "DOKPLOY_DEPLOY_WEBHOOK_URL belum diset; lewati pemicu webhook otomatis."
+            echo "DOKPLOY_API_KEY/DOKPLOY_COMPOSE_ID dan DOKPLOY_DEPLOY_WEBHOOK_URL belum diset; lewati pemicu deploy otomatis."
             exit 0
           fi
 
@@ -174,6 +212,11 @@ jobs:
           echo ""
 
           if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            if grep -q "Branch Not Match" /tmp/dokploy-webhook.out 2>/dev/null; then
+              echo "Petunjuk: Dokploy mengembalikan 'Branch Not Match' karena Compose di Dokploy tidak memakai provider Git/GitHub dengan branch '$branch_name' (mis. masih 'master' atau provider 'Raw')." >&2
+              echo "Solusi 1: Di Dokploy Compose -> Provider/General, pastikan bukan Raw, isi Branch='$branch_name', dan aktifkan Auto Deploy." >&2
+              echo "Solusi 2 (direkomendasikan): Set GitHub Secrets DOKPLOY_API_KEY dan DOKPLOY_COMPOSE_ID (opsional DOKPLOY_URL) agar workflow memicu /api/compose.deploy langsung tanpa cek branch." >&2
+            fi
             echo "Gagal memicu deploy Dokploy (status HTTP $status)." >&2
             exit 1
           fi
